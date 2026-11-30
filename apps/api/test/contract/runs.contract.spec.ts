@@ -3,10 +3,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { seedCatalog } from "../../src/database/seed/seed-catalog";
 import { seedUsers } from "../../src/database/seed/seed-users";
 import { Argon2PasswordHasher } from "../../src/identity/infrastructure/argon2-password-hasher";
+import { AI_SELECTOR } from "../../src/agent/domain/ai-selector.port";
 import { createAgent, insertRunningRun } from "../support/agents";
 import { createTestApp, type TestApp } from "../support/app";
 import { expectResponse } from "../support/openapi-contract";
 import { getTestDataSource, truncateAll } from "../support/postgres";
+import { FlagAndPickAi, SCRIPTED_AI_ENV } from "../support/scripted-ai";
 import { DEMO_PASSWORD, loginAs } from "../support/session";
 
 describe("agent runs (contract)", () => {
@@ -92,5 +94,25 @@ describe("agent runs (contract)", () => {
     await request(testApp.baseUrl).get(`/v1/runs/${first}`).set("Cookie", bob).expect(404);
     await request(testApp.baseUrl).get(`/v1/mandates/${mandateId}/runs`).set("Cookie", bob).expect(404);
     await start(mandateId, { request: "wireless earbuds" }, bob).expect(404);
+  });
+
+  it("reports fallbackReason suspicious_choice when the AI marks its own choice suspicious", async () => {
+    const aiApp = await createTestApp({ ...SCRIPTED_AI_ENV }, (builder) => builder.overrideProvider(AI_SELECTOR).useValue(new FlagAndPickAi()));
+    try {
+      const cookie = await loginAs(aiApp.baseUrl, "alice@demo.local");
+      const { mandateId } = await createAgent(aiApp.baseUrl, cookie, { categorySlugs: ["home"] });
+      const started = await request(aiApp.baseUrl).post(`/v1/mandates/${mandateId}/runs`).set("Cookie", cookie).send({ request: "wall clock" }).expect(202);
+      const deadline = Date.now() + 30_000;
+      let run: Record<string, unknown> = {};
+      while (Date.now() < deadline) {
+        run = (await request(aiApp.baseUrl).get(`/v1/runs/${started.body.id}`).set("Cookie", cookie).expect(200)).body;
+        if (run.status === "completed") break;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      expectResponse("getRun", 200, run);
+      expect(run).toMatchObject({ outcome: "order_placed", strategy: "rules", fallbackReason: "suspicious_choice" });
+    } finally {
+      await aiApp.close();
+    }
   });
 });

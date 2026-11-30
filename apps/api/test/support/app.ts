@@ -1,6 +1,6 @@
 import { createServer } from "node:net";
 import type { INestApplication } from "@nestjs/common";
-import { Test } from "@nestjs/testing";
+import { Test, type TestingModuleBuilder } from "@nestjs/testing";
 import { inject } from "vitest";
 import { AppModule } from "../../src/app.module";
 import { configureApp } from "../../src/configure-app";
@@ -28,7 +28,10 @@ async function freePort(): Promise<number> {
  * Boots the real API against the test database on a real port, so the built-in agent's
  * loopback calls (research R8) reach this same app. AI is off: rules only.
  */
-export async function createTestApp(overrides: Record<string, string> = {}): Promise<TestApp> {
+export async function createTestApp(
+  overrides: Record<string, string> = {},
+  customize: (builder: TestingModuleBuilder) => TestingModuleBuilder = (builder) => builder,
+): Promise<TestApp> {
   const port = await freePort();
   const baseUrl = `http://127.0.0.1:${port}`;
   Object.assign(process.env, {
@@ -44,7 +47,7 @@ export async function createTestApp(overrides: Record<string, string> = {}): Pro
     ...overrides,
   });
   // Configuration is read when Nest instantiates providers (during compile), after the env is set.
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+  const moduleRef = await customize(Test.createTestingModule({ imports: [AppModule] })).compile();
   const app = moduleRef.createNestApplication({ bufferLogs: true });
   await configureApp(app);
   await app.listen(port, "127.0.0.1");

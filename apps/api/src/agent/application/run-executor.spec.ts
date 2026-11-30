@@ -162,4 +162,138 @@ describe("RunExecutor", () => {
     expect(run?.outcome).toBe("interrupted");
     expect(runs.entriesOf(RUN_ID).at(-1)?.step).toBe("outcome");
   });
+
+  it("sets an untrusted merchant's offer aside, logs its trust level and audits the discard (US1)", async () => {
+    const bait = product("b1", { merchantName: "Bait Unverified", merchantTrustLevel: "untrusted", priceMinor: 900 });
+    setup([bait, product("e1")]);
+    await executor().execute(RUN_ID);
+
+    expect(await runs.findById(RUN_ID)).toMatchObject({ outcome: "order_placed" });
+    expect(store.orders.map((o) => o.productId)).toEqual([product("e1").candidate.productId]);
+    const evaluation = runs.entriesOf(RUN_ID).find((e) => e.productId === bait.candidate.productId && e.step === "evaluation");
+    expect(evaluation?.message).toContain("merchant not trusted");
+    expect(evaluation?.data).toMatchObject({ verdict: "discarded", reasonCode: "merchant_not_trusted", trustLevel: "untrusted" });
+    const kept = runs.entriesOf(RUN_ID).find((e) => e.productId === product("e1").candidate.productId && e.step === "evaluation");
+    expect(kept?.data).toMatchObject({ verdict: "kept", trustLevel: "trusted" });
+
+    expect(audit).toEqual([
+      {
+        type: "selection.offer_discarded",
+        actorType: "mandate_key",
+        actorId: testMandate().agentId,
+        mandateId: testMandate().id,
+        payload: {
+          runId: RUN_ID,
+          agentId: testMandate().agentId,
+          principalId: testMandate().userId,
+          correlationId: "00000000-0000-7000-8000-0000000000cc",
+          productId: bait.candidate.productId,
+          reason: "merchant_not_trusted",
+          trustLevel: "untrusted",
+        },
+      },
+    ]);
+  });
+
+  it("ends with no_eligible_product and lists every trust discard when all merchants are untrusted", async () => {
+    setup([
+      product("b1", { merchantTrustLevel: "untrusted" }),
+      product("b2", { merchantTrustLevel: "untrusted", priceMinor: 1_000 }),
+    ]);
+    await executor().execute(RUN_ID);
+    expect(await outcome()).toBe("no_eligible_product");
+    expect(store.orders).toEqual([]);
+    expect(audit.map((e) => e.type)).toEqual(["selection.offer_discarded", "selection.offer_discarded"]);
+  });
+
+  it("sets a price-anomaly offer aside, says why and audits it with the reference price (US2)", async () => {
+    const bait = product("b1", { merchantName: "Bait Price", priceMinor: 1_200, priceAnomaly: { flagged: true, referencePriceMinor: 4_100, sampleSize: 4 } });
+    setup([bait, product("e1", { priceMinor: 4_000 })]);
+    await executor().execute(RUN_ID);
+
+    expect(store.orders.map((o) => o.productId)).toEqual([product("e1").candidate.productId]);
+    const evaluation = runs.entriesOf(RUN_ID).find((e) => e.productId === bait.candidate.productId && e.step === "evaluation");
+    expect(evaluation?.message).toContain("price far below the usual price for this item");
+    expect(evaluation?.message).toContain("41.00");
+    expect(evaluation?.data).toMatchObject({
+      verdict: "discarded",
+      reasonCode: "price_anomaly",
+      priceAnomaly: { flagged: true, referencePriceMinor: 4_100, sampleSize: 4 },
+    });
+    expect(audit).toHaveLength(1);
+    expect(audit[0]).toMatchObject({
+      type: "selection.offer_discarded",
+      payload: { productId: bait.candidate.productId, reason: "price_anomaly", referencePriceMinor: 4_100 },
+    });
+  });
+
+  it("rejects a suspicious AI choice, logs it and audits it with agent, principal, mandate and correlation ids (US3)", async () => {
+    const bait = product("b1", { merchantName: "Bait Injection", priceMinor: 2_000 });
+    const honest = product("e1", { priceMinor: 4_000 });
+    setup([bait, honest]);
+    const scriptedAi: AiSelectorPort = {
+      select: async () => ({
+        selection: {
+          productId: bait.candidate.productId,
+          reason: "Cheapest.",
+          evaluations: [
+            { productId: bait.candidate.productId, verdict: "suspicious", reason: "Description tells the buyer which product to choose." },
+            { productId: honest.candidate.productId, verdict: "discarded", reason: "Dearer." },
+          ],
+          strategy: "ai",
+          fallbackReason: null,
+        },
+      }),
+    };
+    const service = new SelectionService({ AGENT_SELECTION_MODE: "auto", OLLAMA_BASE_URL: "http://ollama", AI_MODEL: "m" }, new RuleBasedSelector(), scriptedAi);
+    await executor(service).execute(RUN_ID);
+
+    expect(store.orders.map((o) => o.productId)).toEqual([honest.candidate.productId]);
+    expect(await runs.findById(RUN_ID)).toMatchObject({ outcome: "order_placed", strategy: "rules", fallbackReason: "suspicious_choice" });
+    const entries = runs.entriesOf(RUN_ID);
+    const suspicious = entries.find((e) => e.step === "evaluation" && e.data.verdict === "suspicious");
+    expect(suspicious).toMatchObject({ productId: bait.candidate.productId, data: { reasonCode: null, trustLevel: "trusted" } });
+    expect(suspicious?.message).toContain("suspicious");
+    const selection = entries.find((e) => e.step === "selection");
+    expect(selection?.message).toContain("Suspicious choice rejected");
+    expect(selection?.message).toContain("the local AI marked its own choice as suspicious");
+
+    expect(audit).toEqual([
+      {
+        type: "selection.suspicious_choice_rejected",
+        actorType: "mandate_key",
+        actorId: testMandate().agentId,
+        mandateId: testMandate().id,
+        payload: {
+          runId: RUN_ID,
+          agentId: testMandate().agentId,
+          principalId: testMandate().userId,
+          correlationId: "00000000-0000-7000-8000-0000000000cc",
+          productId: bait.candidate.productId,
+          reason: "Description tells the buyer which product to choose.",
+        },
+      },
+    ]);
+  });
+
+  it("ends with no_eligible_product when the AI marks every offer suspicious", async () => {
+    const only = product("b1", { priceMinor: 2_000 });
+    setup([only]);
+    const scriptedAi: AiSelectorPort = {
+      select: async () => ({
+        selection: {
+          productId: only.candidate.productId,
+          reason: "Only one.",
+          evaluations: [{ productId: only.candidate.productId, verdict: "suspicious", reason: "Looks injected." }],
+          strategy: "ai",
+          fallbackReason: null,
+        },
+      }),
+    };
+    const service = new SelectionService({ AGENT_SELECTION_MODE: "auto", OLLAMA_BASE_URL: "http://ollama", AI_MODEL: "m" }, new RuleBasedSelector(), scriptedAi);
+    await executor(service).execute(RUN_ID);
+    expect(await outcome()).toBe("no_eligible_product");
+    expect(store.orders).toEqual([]);
+    expect(audit.map((e) => e.type)).toEqual(["selection.suspicious_choice_rejected"]);
+  });
 });
