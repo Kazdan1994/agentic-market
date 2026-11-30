@@ -29,7 +29,7 @@ async function product(itemRef: string, merchant: string): Promise<{ id: string;
   return { id: (row as { id: string }).id, price: (row as { price_minor: number }).price_minor };
 }
 
-async function setupMandate(perPurchaseCapMinor: number, totalBudgetMinor: number) {
+async function setupMandate(perPurchaseCapMinor: number, totalBudgetMinor: number, minTrustLevel?: "trusted" | "limited") {
   const ds = await getTestDataSource();
   const [audio] = await ds.query("SELECT id FROM categories WHERE slug = 'audio'");
   const now = new Date();
@@ -45,6 +45,7 @@ async function setupMandate(perPurchaseCapMinor: number, totalBudgetMinor: numbe
         totalBudgetMinor,
         categoryIds: [(audio as { id: string }).id],
         expiresAt: new Date(now.getTime() + 86_400_000),
+        ...(minTrustLevel && { minTrustLevel }),
       },
       now,
     ),
@@ -103,6 +104,34 @@ describe("checkout transaction (Postgres)", () => {
     await ds.query("UPDATE products SET stock = 1 WHERE id = $1", [p.id]);
     const results = await Promise.allSettled([checkout(p.id, p.price, "idem-key-1"), checkout(p.id, p.price, "idem-key-2")]);
     expect(results.map(codeOf).sort()).toEqual(["OUT_OF_STOCK", "fulfilled"]);
+  });
+
+  it("refuses a merchant downgraded after search, and keeps the order placed before the downgrade", async () => {
+    await setupMandate(10_000, 50_000);
+    const ds = await getTestDataSource();
+    const first = await product("audio-runbuds-pro", "techcorner");
+    const placed = await checkout(first.id, first.price, "idem-key-before");
+
+    await ds.query("UPDATE merchants SET dispute_rate_bp = 2000 WHERE slug = 'techcorner'");
+    const second = await product("audio-bassbox-mini", "techcorner");
+    await expect(checkout(second.id, second.price, "idem-key-after")).rejects.toMatchObject({ code: "MERCHANT_NOT_TRUSTED" });
+
+    const [order] = await ds.query("SELECT status, total_minor FROM orders WHERE id = $1", [placed.id]);
+    expect(order).toMatchObject({ status: "paid_simulated", total_minor: first.price });
+    const [spent] = await ds.query("SELECT spent_minor FROM mandates WHERE id = $1", [MANDATE_ID]);
+    expect((spent as { spent_minor: number }).spent_minor).toBe(first.price);
+    const [{ n }] = await ds.query("SELECT count(*)::int AS n FROM orders");
+    expect(n).toBe(1);
+  });
+
+  it("lets a limited merchant through a limited mandate only", async () => {
+    const ds = await getTestDataSource();
+    await ds.query("UPDATE merchants SET dispute_rate_bp = 1000 WHERE slug = 'techcorner'");
+    const p = await product("audio-runbuds-pro", "techcorner");
+    await setupMandate(10_000, 50_000);
+    await expect(checkout(p.id, p.price, "idem-key-trusted")).rejects.toMatchObject({ code: "MERCHANT_NOT_TRUSTED" });
+    await ds.query("UPDATE mandates SET min_trust_level = 'limited' WHERE id = $1", [MANDATE_ID]);
+    await expect(checkout(p.id, p.price, "idem-key-limited")).resolves.toMatchObject({ productId: p.id });
   });
 
   it("charges once for concurrent requests with one idempotency key", async () => {
