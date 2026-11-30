@@ -16,6 +16,7 @@ export type FallbackReason =
   | "api_error"
   | "unusable_answer"
   | "ineligible_choice"
+  | "suspicious_choice"
   | "no_eligible_candidates";
 
 export interface AgentRunProps {

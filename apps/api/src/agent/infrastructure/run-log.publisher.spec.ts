@@ -1,3 +1,4 @@
+import type { MandateRepository } from "../../mandates/domain/mandate-repository";
 import { Subject } from "rxjs";
 import { describe, expect, it } from "vitest";
 import { FixedClock } from "../../../test/support/fixed-clock";
@@ -37,7 +38,7 @@ function seed(runs: InMemoryRuns, id: string) {
 function executor(runs: InMemoryRuns, bus: FakeBus) {
   const store = new InMemoryStore(testMandate(), [], () => NOW);
   const logger = { info: () => undefined, error: () => undefined };
-  return new RunExecutor(runs, store, { keyFor: () => "amk" }, new RuleBasedSelector(), new FixedClock(NOW), logger, bus);
+  return new RunExecutor(runs, store, { keyFor: () => "amk" }, new RuleBasedSelector(), new FixedClock(NOW), logger, bus, {} as MandateRepository, { append: async () => undefined });
 }
 
 describe("RunLogPublisher", () => {

@@ -7,7 +7,7 @@ export const AiSelectionAnswer = z.object({
   evaluations: z.array(
     z.object({
       productId: z.string(),
-      verdict: z.enum(["kept", "discarded"]),
+      verdict: z.enum(["kept", "discarded", "suspicious"]),
       reason: z.string(),
     }),
   ),

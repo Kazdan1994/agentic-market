@@ -3,6 +3,9 @@ import { FixedClock } from "../../../test/support/fixed-clock";
 import { InMemoryRuns } from "../../../test/support/in-memory-runs";
 import { InMemoryStore, type StoreProduct } from "../../../test/support/in-memory-store";
 import { AUDIO_CATEGORY, KITCHEN_CATEGORY, testMandate } from "../../../test/support/mandates";
+import type { MandateRepository } from "../../mandates/domain/mandate-repository";
+import type { AuditEventInput, AuditLog } from "../../shared/audit/audit-log";
+import type { AiSelectorPort } from "../domain/ai-selector.port";
 import type { ProductSelectorPort } from "../domain/product-selector.port";
 import { RuleBasedSelector } from "../domain/rule-based-selector";
 import type { RunStep } from "../domain/run-log-entry";
@@ -34,6 +37,9 @@ function product(id: string, over: Partial<StoreProduct["candidate"]> = {}, cate
   };
 }
 
+const audit: AuditEventInput[] = [];
+const auditLog: AuditLog = { append: async (event) => void audit.push(event) };
+
 let runs: InMemoryRuns;
 let store: InMemoryStore;
 let logs: Record<string, unknown>[];
@@ -42,6 +48,7 @@ function setup(products: StoreProduct[]) {
   runs = new InMemoryRuns();
   store = new InMemoryStore(testMandate(), products, () => NOW);
   logs = [];
+  audit.length = 0;
   runs.seedRunning({
     id: RUN_ID,
     mandateId: testMandate().id,
@@ -61,6 +68,8 @@ function executor(selector: ProductSelectorPort = new RuleBasedSelector()) {
     new FixedClock(NOW),
     { info: (obj: object) => void logs.push(obj as Record<string, unknown>), error: (obj: object) => void logs.push(obj as Record<string, unknown>) },
     { publish: () => undefined },
+    { findById: async () => testMandate() } as unknown as MandateRepository,
+    auditLog,
   );
 }
 
