@@ -34,6 +34,7 @@ export class AgentsController {
         body.totalBudgetMinor,
         body.categorySlugs,
         new Date(body.expiresAt),
+        body.minTrustLevel,
       ),
     );
   }

@@ -1,6 +1,7 @@
 import { ApiProperty } from "@nestjs/swagger";
 import type { AgentsSummaryView, EndingSoonView, RunningRunView } from "../../application/agents-summary-view";
 import type { AgentView, MandateView, MoneyView } from "../../application/mandate-view";
+import type { MinTrustLevel } from "../../domain/mandate";
 import type { MandateStatus } from "../../domain/mandate-status";
 
 // OpenAPI shapes for the `Agent` and `Mandate` schemas in contracts/openapi.yaml.
@@ -34,6 +35,8 @@ export class MandateResponse implements MandateView {
   remaining!: MoneyResponse;
   @ApiProperty({ type: [MandateCategoryResponse], minItems: 1 })
   categories!: MandateCategoryResponse[];
+  @ApiProperty({ enum: ["trusted", "limited"] })
+  minTrustLevel!: MinTrustLevel;
   @ApiProperty({ format: "date-time" })
   expiresAt!: string;
   @ApiProperty({ format: "date-time", nullable: true, type: String })

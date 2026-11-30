@@ -8,7 +8,7 @@ import { ID_GENERATOR, type IdGenerator } from "../../shared/domain/id-generator
 import { DomainError } from "../../shared/errors/domain-error";
 import { ErrorCode } from "../../shared/errors/error-codes";
 import { Agent } from "../domain/agent";
-import { Mandate } from "../domain/mandate";
+import { Mandate, type MinTrustLevel } from "../domain/mandate";
 import { MandateKey, MandateKeySecrets } from "../domain/mandate-key";
 import { MANDATE_REPOSITORY, type MandateRepository } from "../domain/mandate-repository";
 import { type AgentView, toAgentView } from "./mandate-view";
@@ -21,6 +21,7 @@ export class CreateAgentCommand {
     readonly totalBudgetMinor: number,
     readonly categorySlugs: readonly string[],
     readonly expiresAt: Date,
+    readonly minTrustLevel?: MinTrustLevel,
   ) {}
 }
 
@@ -57,6 +58,7 @@ export class CreateAgentHandler implements ICommandHandler<CreateAgentCommand, A
         totalBudgetMinor: command.totalBudgetMinor,
         categoryIds: command.categorySlugs.flatMap((slug) => bySlug.get(slug)?.id ?? []),
         expiresAt: command.expiresAt,
+        ...(command.minTrustLevel && { minTrustLevel: command.minTrustLevel }),
       },
       now,
     );
@@ -83,6 +85,7 @@ export class CreateAgentHandler implements ICommandHandler<CreateAgentCommand, A
         perPurchaseCapMinor: mandate.perPurchaseCapMinor,
         totalBudgetMinor: mandate.totalBudgetMinor,
         categorySlugs: [...command.categorySlugs],
+        minTrustLevel: mandate.minTrustLevel,
         expiresAt: mandate.expiresAt.toISOString(),
       },
     });
