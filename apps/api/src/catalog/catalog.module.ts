@@ -2,6 +2,7 @@ import { forwardRef, Module } from "@nestjs/common";
 import { IdentityModule } from "../identity/identity.module";
 import { MandatesModule } from "../mandates/mandates.module";
 import { GetProductHandler } from "./application/get-product.handler";
+import { SetMerchantTrustHandler } from "./application/set-merchant-trust.handler";
 import { SearchCatalogHandler } from "./application/search-catalog.handler";
 import { ListCategoriesHandler } from "./application/list-categories.handler";
 import { CATEGORY_REPOSITORY } from "./domain/category";
@@ -19,6 +20,7 @@ import { TypeOrmProductRepository } from "./infrastructure/typeorm-product-repos
     ListCategoriesHandler,
     SearchCatalogHandler,
     GetProductHandler,
+    SetMerchantTrustHandler,
     { provide: CATEGORY_REPOSITORY, useClass: TypeOrmCategoryRepository },
     { provide: PRODUCT_REPOSITORY, useClass: TypeOrmProductRepository },
   ],

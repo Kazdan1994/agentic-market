@@ -11,7 +11,10 @@ export type AuditEventType =
   | "payment.approved"
   | "payment.declined"
   | "order.placed"
-  | "run.interrupted";
+  | "run.interrupted"
+  | "selection.offer_discarded"
+  | "selection.suspicious_choice_rejected"
+  | "merchant.trust.updated";
 
 export interface AuditEventInput {
   type: AuditEventType;
