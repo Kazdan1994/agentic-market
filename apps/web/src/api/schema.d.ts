@@ -132,6 +132,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/agents/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getAgentsSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/agents/{agentId}": {
         parameters: {
             query?: never;
@@ -260,6 +276,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/runs/{runId}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Server-Sent Events stream. See contracts/run-events.md. */
+        get: operations["streamRunEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -296,6 +329,12 @@ export interface components {
             name: string;
             /** Format: uuid */
             id: string;
+            /** @enum {string} */
+            trustLevel: "trusted" | "limited" | "untrusted";
+            /** @enum {string} */
+            verificationStatus: "verified" | "unverified";
+            deliveredOrderCount: number;
+            disputeRateBp: number;
         };
         PriceResponse: {
             amountMinor: number;
@@ -304,7 +343,12 @@ export interface components {
         EligibilityResponse: {
             eligible: boolean;
             /** @enum {string|null} */
-            reasonCode: "over_budget" | "category_not_allowed" | "out_of_stock" | null;
+            reasonCode: "merchant_not_trusted" | "over_budget" | "category_not_allowed" | "out_of_stock" | null;
+        };
+        PriceAnomalyResponse: {
+            flagged: boolean;
+            referencePriceMinor: number | null;
+            sampleSize: number;
         };
         SearchResultResponse: {
             /** Format: uuid */
@@ -319,6 +363,7 @@ export interface components {
             /** Format: date-time */
             listedAt: string;
             eligibility: components["schemas"]["EligibilityResponse"];
+            priceAnomaly: components["schemas"]["PriceAnomalyResponse"];
         };
         ProductResponse: {
             /** Format: uuid */
@@ -340,6 +385,11 @@ export interface components {
             categorySlugs: string[];
             /** Format: date-time */
             expiresAt: string;
+            /**
+             * @description Lowest merchant trust level the mandate accepts. Defaults to trusted.
+             * @enum {string}
+             */
+            minTrustLevel?: "trusted" | "limited";
         };
         MoneyResponse: {
             amountMinor: number;
@@ -359,6 +409,8 @@ export interface components {
             spent: components["schemas"]["MoneyResponse"];
             remaining: components["schemas"]["MoneyResponse"];
             categories: components["schemas"]["MandateCategoryResponse"][];
+            /** @enum {string} */
+            minTrustLevel: "trusted" | "limited";
             /** Format: date-time */
             expiresAt: string;
             /** Format: date-time */
@@ -373,6 +425,27 @@ export interface components {
             mandate: components["schemas"]["MandateResponse"];
             /** Format: date-time */
             createdAt: string;
+        };
+        EndingSoonResponse: {
+            /** Format: uuid */
+            agentId: string;
+            agentName: string;
+            /** Format: date-time */
+            expiresAt: string;
+            days: number;
+        };
+        RunningRunResponse: {
+            /** Format: uuid */
+            mandateId: string;
+            /** Format: uuid */
+            runId: string;
+            agentName: string;
+        };
+        AgentsSummaryResponse: {
+            remaining: components["schemas"]["MoneyResponse"];
+            activeCount: number;
+            endingSoon: components["schemas"]["EndingSoonResponse"] | null;
+            running: components["schemas"]["RunningRunResponse"][];
         };
         CheckoutDto: {
             /** Format: uuid */
@@ -432,7 +505,7 @@ export interface components {
             /** @enum {string|null} */
             strategy: "ai" | "rules" | null;
             /** @enum {string|null} */
-            fallbackReason: "not_configured" | "forced_rules" | "unavailable" | "timeout" | "api_error" | "unusable_answer" | "ineligible_choice" | "no_eligible_candidates" | null;
+            fallbackReason: "not_configured" | "forced_rules" | "unavailable" | "timeout" | "api_error" | "unusable_answer" | "ineligible_choice" | "suspicious_choice" | "no_eligible_candidates" | null;
             /** Format: uuid */
             orderId: string | null;
             /** Format: date-time */
@@ -645,6 +718,25 @@ export interface operations {
             };
         };
     };
+    getAgentsSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentsSummaryResponse"];
+                };
+            };
+        };
+    };
     getAgent: {
         parameters: {
             query?: never;
@@ -836,6 +928,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LogEntryResponse"][];
+                };
+            };
+        };
+    };
+    streamRunEvents: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Last-Event-ID"?: string;
+            };
+            path: {
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description text/event-stream */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
                 };
             };
         };

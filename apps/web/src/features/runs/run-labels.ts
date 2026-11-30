@@ -21,6 +21,12 @@ export const OUTCOME_LABELS: Record<NonNullable<Run["outcome"]>, string> = {
   interrupted: "Interrupted",
 };
 
+/** Why an offer was set aside, for the reason codes the merchant trust guard adds. */
+export const REASON_LABELS: Record<string, string> = {
+  merchant_not_trusted: "Merchant not trusted",
+  price_anomaly: "Price anomaly",
+};
+
 const FALLBACK_LABELS: Record<NonNullable<Run["fallbackReason"]>, string> = {
   not_configured: "the local AI is not set up",
   forced_rules: "rules were forced in the settings",
@@ -29,6 +35,7 @@ const FALLBACK_LABELS: Record<NonNullable<Run["fallbackReason"]>, string> = {
   api_error: "the local AI returned an error",
   unusable_answer: "the local AI's answer was unusable",
   ineligible_choice: "the local AI chose a product the mandate does not allow",
+  suspicious_choice: "the local AI marked its own choice as suspicious",
   no_eligible_candidates: "no product fit the mandate",
 };
 
