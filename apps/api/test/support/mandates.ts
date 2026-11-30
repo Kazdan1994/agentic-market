@@ -14,6 +14,7 @@ export function testMandate(over: Partial<MandateProps> = {}): Mandate {
     spentMinor: 0,
     currency: "EUR",
     categoryIds: [AUDIO_CATEGORY],
+    minTrustLevel: "trusted",
     expiresAt: new Date("2030-01-01T00:00:00Z"),
     revokedAt: null,
     createdAt: new Date("2026-10-01T00:00:00Z"),

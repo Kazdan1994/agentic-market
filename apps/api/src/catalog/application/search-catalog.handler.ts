@@ -4,6 +4,7 @@ import { MANDATE_REPOSITORY, type MandateRepository } from "../../mandates/domai
 import { DomainError } from "../../shared/errors/domain-error";
 import { ErrorCode } from "../../shared/errors/error-codes";
 import { eligibilityOf } from "../domain/eligibility";
+import { priceAnomalyFor, priceReferences } from "../domain/price-reference";
 import { PRODUCT_REPOSITORY, type ProductRepository } from "../domain/product-repository";
 import { type SearchResultView, toProductView } from "./product-view";
 
@@ -28,13 +29,17 @@ export class SearchCatalogHandler implements IQueryHandler<SearchCatalogQuery, S
     const mandate = await this.mandates.findById(mandateId);
     if (!mandate) throw new DomainError(ErrorCode.NOT_FOUND, "Mandate not found.");
     const records = await this.products.search(query, { categorySlug, limit });
+    // The reference uses every offer of the item, not only the results on this page.
+    const references = priceReferences(await this.products.offersForItems([...new Set(records.map((r) => r.product.itemRef))]));
     return records.map((record) => ({
       ...toProductView(record),
       eligibility: eligibilityOf(mandate, {
         categoryId: record.product.categoryId,
         priceMinor: record.product.price.amountMinor,
         stock: record.product.stock,
+        merchantTrustLevel: record.merchant.trustLevel,
       }),
+      priceAnomaly: priceAnomalyFor(record.product.price.amountMinor, references.get(record.product.itemRef)),
     }));
   }
 }

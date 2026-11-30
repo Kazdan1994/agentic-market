@@ -46,7 +46,7 @@ describe("Mandate.create", () => {
 
 describe("Mandate derived values", () => {
   const restore = (spentMinor: number, revokedAt: Date | null = null) =>
-    Mandate.restore({ ...props, spentMinor, currency: "EUR", revokedAt, createdAt: NOW });
+    Mandate.restore({ ...props, minTrustLevel: "trusted", spentMinor, currency: "EUR", revokedAt, createdAt: NOW });
 
   it("computes remaining budget and effective limit", () => {
     expect(restore(0).effectiveLimitMinor).toBe(10_000);

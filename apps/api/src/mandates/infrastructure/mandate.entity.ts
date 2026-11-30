@@ -23,6 +23,9 @@ export class MandateEntity {
   @Column({ type: "char", length: 3 })
   currency!: string;
 
+  @Column({ name: "min_trust_level", type: "enum", enum: ["trusted", "limited"], enumName: "min_trust_level" })
+  minTrustLevel!: "trusted" | "limited";
+
   @Column({ name: "expires_at", type: "timestamptz" })
   expiresAt!: Date;
 

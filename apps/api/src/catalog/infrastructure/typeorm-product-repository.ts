@@ -1,8 +1,17 @@
 import { Injectable } from "@nestjs/common";
 import { DataSource } from "typeorm";
 import { tokenize } from "../../shared/domain/text-tokens";
+import { toMerchantRef } from "../domain/merchant";
+import type { MerchantTrustProfile } from "../domain/merchant-trust";
 import { Product } from "../domain/product";
-import type { ProductRecord, ProductRepository, ProductSearchOptions } from "../domain/product-repository";
+import type {
+  MerchantTrustPatch,
+  MerchantTrustUpdate,
+  ProductRecord,
+  ProductRepository,
+  ProductSearchOptions,
+} from "../domain/product-repository";
+import type { PriceOffer } from "../domain/price-reference";
 import { rankByRelevance } from "../domain/search-scoring";
 import { CategoryEntity, MerchantEntity, ProductEntity } from "./catalog.entities";
 
@@ -15,8 +24,17 @@ interface JoinedRow {
 function toRecord({ product, merchant, category }: JoinedRow): ProductRecord {
   return {
     product: Product.create({ ...product, currency: product.currency.trim() }),
-    merchant: { id: merchant.id, slug: merchant.slug, name: merchant.name },
+    merchant: toMerchantRef(merchant),
     category: { id: category.id, slug: category.slug, name: category.name },
+  };
+}
+
+function profileOf(m: MerchantEntity): MerchantTrustProfile {
+  return {
+    verificationStatus: m.verificationStatus,
+    firstListedAt: m.firstListedAt,
+    deliveredOrderCount: m.deliveredOrderCount,
+    disputeRateBp: m.disputeRateBp,
   };
 }
 
@@ -51,10 +69,56 @@ export class TypeOrmProductRepository implements ProductRepository {
     return row ? toRecord(row) : null;
   }
 
+  async offersForItems(itemRefs: readonly string[]): Promise<PriceOffer[]> {
+    if (itemRefs.length === 0) return [];
+    const rows: {
+      id: string;
+      item_ref: string;
+      price_minor: number;
+      stock: number;
+      verification_status: MerchantTrustProfile["verificationStatus"];
+      first_listed_at: Date;
+      delivered_order_count: number;
+      dispute_rate_bp: number;
+    }[] = await this.dataSource.query(
+      `SELECT p.id, p.item_ref, p.price_minor, p.stock, m.verification_status, m.first_listed_at,
+              m.delivered_order_count, m.dispute_rate_bp
+       FROM products p JOIN merchants m ON m.id = p.merchant_id
+       WHERE p.item_ref = ANY($1)`,
+      [[...itemRefs]],
+    );
+    return rows.map((r) => ({
+      productId: r.id,
+      itemRef: r.item_ref,
+      priceMinor: r.price_minor,
+      stock: r.stock,
+      merchantTrust: {
+        verificationStatus: r.verification_status,
+        firstListedAt: r.first_listed_at,
+        deliveredOrderCount: r.delivered_order_count,
+        disputeRateBp: r.dispute_rate_bp,
+      },
+    }));
+  }
+
+  async updateMerchantTrust(merchantSlug: string, patch: MerchantTrustPatch): Promise<MerchantTrustUpdate | null> {
+    return this.dataSource.transaction(async (manager) => {
+      const row = await manager
+        .createQueryBuilder(MerchantEntity, "m")
+        .setLock("pessimistic_write")
+        .where("m.slug = :merchantSlug", { merchantSlug })
+        .getOne();
+      if (!row) return null;
+      const before = { ...profileOf(row) };
+      await manager.update(MerchantEntity, { id: row.id }, patch);
+      return { merchantId: row.id, before, after: { ...before, ...patch } };
+    });
+  }
+
   private async load(filter: { categorySlug?: string; productId?: string }): Promise<JoinedRow[]> {
     const qb = this.dataSource
       .createQueryBuilder()
-      .select(["p.*", "m.id AS m_id", "m.slug AS m_slug", "m.name AS m_name", "c.id AS c_id", "c.slug AS c_slug", "c.name AS c_name"])
+      .select(["p.*", "m.id AS m_id", "m.slug AS m_slug", "m.name AS m_name", "m.verification_status AS m_verification_status", "m.first_listed_at AS m_first_listed_at", "m.delivered_order_count AS m_delivered_order_count", "m.dispute_rate_bp AS m_dispute_rate_bp", "c.id AS c_id", "c.slug AS c_slug", "c.name AS c_name"])
       .from(ProductEntity, "p")
       .innerJoin(MerchantEntity, "m", "m.id = p.merchant_id")
       .innerJoin(CategoryEntity, "c", "c.id = p.category_id");
@@ -74,7 +138,15 @@ export class TypeOrmProductRepository implements ProductRepository {
         stock: r.stock as number,
         listedAt: r.listed_at as Date,
       },
-      merchant: { id: r.m_id as string, slug: r.m_slug as string, name: r.m_name as string },
+      merchant: {
+        id: r.m_id as string,
+        slug: r.m_slug as string,
+        name: r.m_name as string,
+        verificationStatus: r.m_verification_status as MerchantEntity["verificationStatus"],
+        firstListedAt: r.m_first_listed_at as Date,
+        deliveredOrderCount: r.m_delivered_order_count as number,
+        disputeRateBp: r.m_dispute_rate_bp as number,
+      },
       category: { id: r.c_id as string, slug: r.c_slug as string, name: r.c_name as string },
     }));
   }

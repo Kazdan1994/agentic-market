@@ -4,6 +4,10 @@ import type { MandateStatus } from "./mandate-status";
 
 export const MANDATE_CURRENCY = "EUR";
 
+/** Lowest merchant trust level a mandate accepts. `untrusted` is never a valid minimum (FR-003). */
+export type MinTrustLevel = "trusted" | "limited";
+export const DEFAULT_MIN_TRUST_LEVEL: MinTrustLevel = "trusted";
+
 export interface NewMandateProps {
   id: string;
   agentId: string;
@@ -12,9 +16,12 @@ export interface NewMandateProps {
   totalBudgetMinor: number;
   categoryIds: readonly string[];
   expiresAt: Date;
+  /** Defaults to `trusted`. */
+  minTrustLevel?: MinTrustLevel;
 }
 
-export interface MandateProps extends NewMandateProps {
+export interface MandateProps extends Omit<NewMandateProps, "minTrustLevel"> {
+  minTrustLevel: MinTrustLevel;
   spentMinor: number;
   currency: string;
   revokedAt: Date | null;
@@ -50,6 +57,7 @@ export class Mandate {
     }
     return new Mandate({
       ...props,
+      minTrustLevel: props.minTrustLevel ?? DEFAULT_MIN_TRUST_LEVEL,
       categoryIds: [...new Set(props.categoryIds)],
       spentMinor: 0,
       currency: MANDATE_CURRENCY,
@@ -86,6 +94,9 @@ export class Mandate {
   }
   get categoryIds(): readonly string[] {
     return [...this.props.categoryIds];
+  }
+  get minTrustLevel(): MinTrustLevel {
+    return this.props.minTrustLevel;
   }
   get expiresAt(): Date {
     return new Date(this.props.expiresAt);

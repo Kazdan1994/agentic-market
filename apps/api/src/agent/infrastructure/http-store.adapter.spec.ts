@@ -17,8 +17,17 @@ const PRODUCT = {
   name: "RunBuds Pro",
   description: "Wireless running earbuds",
   category: { slug: "audio", name: "Audio" },
-  merchant: { id: "00000000-0000-7000-8000-0000000000f1", slug: "techcorner", name: "TechCorner" },
+  merchant: {
+    id: "00000000-0000-7000-8000-0000000000f1",
+    slug: "techcorner",
+    name: "TechCorner",
+    trustLevel: "limited",
+    verificationStatus: "verified",
+    deliveredOrderCount: 42,
+    disputeRateBp: 900,
+  },
   price: { amountMinor: 7900, currency: "EUR" },
+  priceAnomaly: { flagged: false, referencePriceMinor: 8100, sampleSize: 3 },
   stock: 5,
   listedAt: "2026-09-01T08:00:00.000Z",
 };
@@ -37,7 +46,7 @@ describe("HttpStoreAdapter", () => {
         seen.push({ method: req.method ?? "", url: req.url ?? "", headers: req.headers, body: raw ? JSON.parse(raw) : undefined });
         res.setHeader("Content-Type", "application/json");
         if (req.url === "/v1/mandate") {
-          res.end(JSON.stringify({ status: "active", perPurchaseCap: { amountMinor: 10000, currency: "EUR" }, remaining: { amountMinor: 15000, currency: "EUR" } }));
+          res.end(JSON.stringify({ status: "active", perPurchaseCap: { amountMinor: 10000, currency: "EUR" }, remaining: { amountMinor: 15000, currency: "EUR" }, minTrustLevel: "limited" }));
         } else if (req.url?.startsWith("/v1/catalog/search")) {
           res.end(JSON.stringify([{ ...PRODUCT, eligibility: { eligible: true, reasonCode: null } }]));
         } else if (req.url?.startsWith("/v1/catalog/products/")) {
@@ -77,7 +86,7 @@ describe("HttpStoreAdapter", () => {
 
   it("reads the mandate with the key, correlation id and run id", async () => {
     const limits = await adapter().getMandate(context);
-    expect(limits).toEqual({ status: "active", perPurchaseCapMinor: 10000, remainingMinor: 15000, currency: "EUR" });
+    expect(limits).toEqual({ status: "active", perPurchaseCapMinor: 10000, remainingMinor: 15000, currency: "EUR", minTrustLevel: "limited" });
     expect(seen[0]?.headers).toMatchObject({
       authorization: "Bearer amk_builtin",
       "x-correlation-id": context.correlationId,
@@ -92,8 +101,11 @@ describe("HttpStoreAdapter", () => {
       productId: PRODUCT.id,
       itemRef: "audio-runbuds-pro",
       merchantName: "TechCorner",
+      merchantTrustLevel: "limited",
+      merchantFacts: { verificationStatus: "verified", deliveredOrderCount: 42, disputeRateBp: 900 },
       categoryName: "Audio",
       priceMinor: 7900,
+      priceAnomaly: { flagged: false, referencePriceMinor: 8100, sampleSize: 3 },
       eligibility: { eligible: true, reasonCode: null },
     });
     expect(found?.listedAt).toEqual(new Date(PRODUCT.listedAt));

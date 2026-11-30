@@ -1,6 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Type } from "class-transformer";
 import { IsInt, IsNotEmpty, IsOptional, IsString, Length, Max, Min } from "class-validator";
+import type { IneligibilityReason } from "../../domain/eligibility";
+import type { TrustLevel, VerificationStatus } from "../../domain/merchant-trust";
 import type { ProductView, SearchResultView } from "../../application/product-view";
 
 export class SearchCatalogParams {
@@ -34,6 +36,14 @@ class NamedRef {
 class MerchantRefResponse extends NamedRef {
   @ApiProperty({ format: "uuid" })
   id!: string;
+  @ApiProperty({ enum: ["trusted", "limited", "untrusted"] })
+  trustLevel!: TrustLevel;
+  @ApiProperty({ enum: ["verified", "unverified"] })
+  verificationStatus!: VerificationStatus;
+  @ApiProperty({ minimum: 0 })
+  deliveredOrderCount!: number;
+  @ApiProperty({ minimum: 0, maximum: 10_000 })
+  disputeRateBp!: number;
 }
 
 class PriceResponse {
@@ -46,8 +56,21 @@ class PriceResponse {
 class EligibilityResponse {
   @ApiProperty()
   eligible!: boolean;
-  @ApiProperty({ enum: ["over_budget", "category_not_allowed", "out_of_stock"], nullable: true, type: String })
-  reasonCode!: "over_budget" | "category_not_allowed" | "out_of_stock" | null;
+  @ApiProperty({
+    enum: ["merchant_not_trusted", "over_budget", "category_not_allowed", "out_of_stock"],
+    nullable: true,
+    type: String,
+  })
+  reasonCode!: IneligibilityReason | null;
+}
+
+class PriceAnomalyResponse {
+  @ApiProperty()
+  flagged!: boolean;
+  @ApiProperty({ nullable: true, type: Number, minimum: 0 })
+  referencePriceMinor!: number | null;
+  @ApiProperty({ minimum: 0 })
+  sampleSize!: number;
 }
 
 export class ProductResponse implements ProductView {
@@ -74,4 +97,6 @@ export class ProductResponse implements ProductView {
 export class SearchResultResponse extends ProductResponse implements SearchResultView {
   @ApiProperty({ type: EligibilityResponse })
   eligibility!: EligibilityResponse;
+  @ApiProperty({ type: PriceAnomalyResponse })
+  priceAnomaly!: PriceAnomalyResponse;
 }
