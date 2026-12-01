@@ -59,6 +59,7 @@ describe("TypeOrmAgentRunRepository (Postgres)", () => {
         label: null,
         createdAt: NOW,
         revokedAt: null,
+        lastUsedAt: null,
       }),
     );
     repo = new TypeOrmAgentRunRepository(ds);

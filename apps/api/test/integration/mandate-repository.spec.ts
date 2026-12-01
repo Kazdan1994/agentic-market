@@ -50,6 +50,7 @@ async function createMandate(minTrustLevel?: "trusted" | "limited") {
     label: null,
     createdAt: NOW,
     revokedAt: null,
+    lastUsedAt: null,
   });
   await repo.create(agent, mandate, key);
   return { ds, repo, mandate, material };

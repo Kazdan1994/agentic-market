@@ -8,6 +8,7 @@ import { GetAgentHandler } from "./application/get-agent.handler";
 import { GetAgentsSummaryHandler } from "./application/get-agents-summary.handler";
 import { ListAgentsHandler } from "./application/list-agents.handler";
 import { MANDATE_ACTIVITY_LOG } from "./domain/mandate-activity-log";
+import { MANDATE_KEY_REPOSITORY } from "./domain/mandate-key-repository";
 import { MANDATE_REPOSITORY } from "./domain/mandate-repository";
 import { ActivityInterceptor } from "./infrastructure/http/activity.interceptor";
 import { AgentsController } from "./infrastructure/http/agents.controller";
@@ -16,6 +17,7 @@ import { OwnMandateController } from "./infrastructure/http/own-mandate.controll
 import { UserOrKeyGuard } from "./infrastructure/http/user-or-key.guard";
 import { TypeOrmAgentsSummaryReadModel } from "./infrastructure/typeorm-agents-summary-read-model";
 import { TypeOrmMandateActivityLog } from "./infrastructure/typeorm-mandate-activity-log";
+import { TypeOrmMandateKeyRepository } from "./infrastructure/typeorm-mandate-key-repository";
 import { TypeOrmMandateRepository } from "./infrastructure/typeorm-mandate-repository";
 
 @Module({
@@ -31,9 +33,10 @@ import { TypeOrmMandateRepository } from "./infrastructure/typeorm-mandate-repos
     ActivityInterceptor,
     UserOrKeyGuard,
     { provide: MANDATE_REPOSITORY, useClass: TypeOrmMandateRepository },
+    { provide: MANDATE_KEY_REPOSITORY, useClass: TypeOrmMandateKeyRepository },
     { provide: MANDATE_ACTIVITY_LOG, useClass: TypeOrmMandateActivityLog },
     { provide: AGENTS_SUMMARY_READ_MODEL, useClass: TypeOrmAgentsSummaryReadModel },
   ],
-  exports: [MANDATE_REPOSITORY, MANDATE_ACTIVITY_LOG, MandateKeyGuard, ActivityInterceptor, UserOrKeyGuard],
+  exports: [MANDATE_REPOSITORY, MANDATE_KEY_REPOSITORY, MANDATE_ACTIVITY_LOG, MandateKeyGuard, ActivityInterceptor, UserOrKeyGuard],
 })
 export class MandatesModule {}

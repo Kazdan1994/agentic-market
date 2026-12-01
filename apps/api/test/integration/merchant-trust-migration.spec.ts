@@ -48,8 +48,9 @@ describe("migration 0009 merchant trust guard (Postgres)", () => {
 
   it("backfills first_listed_at from the earliest product listing, or now() when none", async () => {
     await ds.runMigrations({ transaction: "each" });
-    // Roll 0009 back, seed pre-feature rows, then apply it again to exercise the backfill.
-    await ds.undoLastMigration();
+    // Roll 0010 and 0009 back, seed pre-feature rows, then apply them again to exercise the backfill.
+    await ds.undoLastMigration(); // 0010
+    await ds.undoLastMigration(); // 0009
     await ds.query(`INSERT INTO merchants (id, slug, name) VALUES
       ('00000000-0000-4000-8000-000000000001', 'with-products', 'With products'),
       ('00000000-0000-4000-8000-000000000002', 'no-products', 'No products')`);
@@ -103,7 +104,8 @@ describe("migration 0009 merchant trust guard (Postgres)", () => {
   });
 
   it("down migration removes the columns and the enum value, and up works again", async () => {
-    await ds.undoLastMigration();
+    await ds.undoLastMigration(); // 0010
+    await ds.undoLastMigration(); // 0009
     expect(Object.keys(await columns(ds, "merchants"))).not.toContain("verification_status");
     expect(Object.keys(await columns(ds, "mandates"))).not.toContain("min_trust_level");
     expect(await enumValues(ds, "run_fallback_reason")).not.toContain("suspicious_choice");

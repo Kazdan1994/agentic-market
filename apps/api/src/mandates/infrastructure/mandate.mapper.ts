@@ -57,6 +57,7 @@ export const MandateMapper = {
       label: row.label,
       createdAt: row.createdAt,
       revokedAt: row.revokedAt,
+      lastUsedAt: row.lastUsedAt,
     });
   },
 
@@ -70,6 +71,7 @@ export const MandateMapper = {
       label: key.label,
       createdAt: key.createdAt,
       revokedAt: key.revokedAt,
+      lastUsedAt: key.lastUsedAt,
     };
   },
 };

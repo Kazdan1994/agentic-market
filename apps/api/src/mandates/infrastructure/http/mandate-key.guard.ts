@@ -7,6 +7,7 @@ import { DomainError } from "../../../shared/errors/domain-error";
 import { ErrorCode } from "../../../shared/errors/error-codes";
 import { MANDATE_ACTIVITY_LOG, type ActivityAction, type MandateActivityLog } from "../../domain/mandate-activity-log";
 import { KEY_PREFIX, type MandateKeyKind, MandateKeySecrets } from "../../domain/mandate-key";
+import { MANDATE_KEY_REPOSITORY, type MandateKeyRepository } from "../../domain/mandate-key-repository";
 import { MANDATE_REPOSITORY, type MandateRepository } from "../../domain/mandate-repository";
 import { MANDATE_ACTION } from "./mandate-action.decorator";
 
@@ -38,6 +39,7 @@ const invalidKey = () => new DomainError(ErrorCode.UNAUTHORIZED, "Invalid or mis
 export class MandateKeyGuard implements CanActivate {
   constructor(
     @Inject(MANDATE_REPOSITORY) private readonly mandates: MandateRepository,
+    @Inject(MANDATE_KEY_REPOSITORY) private readonly keys: MandateKeyRepository,
     @Inject(MANDATE_ACTIVITY_LOG) private readonly activity: MandateActivityLog,
     @Inject(AUDIT_LOG) private readonly auditLog: AuditLog,
     @Inject(CLOCK) private readonly clock: Clock,
@@ -53,6 +55,7 @@ export class MandateKeyGuard implements CanActivate {
     if (!found || found.key.isRevoked()) throw invalidKey();
 
     const { mandate, key } = found;
+    await this.keys.touch(key.id, this.clock.now());
     const status = mandate.status(this.clock.now());
     if (status !== "active") {
       const code = STATUS_CODES[status];

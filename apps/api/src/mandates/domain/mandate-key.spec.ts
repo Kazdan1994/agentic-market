@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { MandateKeySecrets } from "./mandate-key";
+import { MandateKey, MandateKeySecrets } from "./mandate-key";
 
 const SECRET_PATTERN = /^amk_[A-Za-z0-9_-]{43}$/;
 const MANDATE_ID = "00000000-0000-7000-8000-000000000001";
@@ -28,5 +28,41 @@ describe("MandateKeySecrets", () => {
     expect(material.keyHash).toEqual(createHash("sha256").update(material.secret).digest());
     expect(material.hint).toBe(material.secret.slice(-4));
     expect(MandateKeySecrets.hash(material.secret)).toEqual(material.keyHash);
+  });
+});
+
+describe("MandateKey", () => {
+  const CREATED = new Date("2026-12-01T10:00:00Z");
+  const key = (lastUsedAt: Date | null = null) => {
+    const material = MandateKeySecrets.generateExternal();
+    return MandateKey.restore({
+      id: "00000000-0000-7000-8000-0000000000c1",
+      mandateId: MANDATE_ID,
+      kind: "external",
+      keyHash: material.keyHash,
+      hint: material.hint,
+      label: null,
+      createdAt: CREATED,
+      revokedAt: null,
+      lastUsedAt,
+    });
+  };
+
+  it("exposes lastUsedAt, null for a key never used", () => {
+    expect(key().lastUsedAt).toBeNull();
+    const used = new Date("2026-12-01T11:00:00Z");
+    expect(key(used).lastUsedAt).toEqual(used);
+  });
+
+  it("keeps lastUsedAt when revoked", () => {
+    const used = new Date("2026-12-01T11:00:00Z");
+    expect(key(used).revoke(new Date("2026-12-01T12:00:00Z")).lastUsedAt).toEqual(used);
+  });
+
+  it("stays revoked: a second revoke keeps the first revocation time", () => {
+    const first = new Date("2026-12-01T12:00:00Z");
+    const revoked = key().revoke(first);
+    expect(revoked.isRevoked()).toBe(true);
+    expect(revoked.revoke(new Date("2026-12-02T12:00:00Z")).revokedAt).toEqual(first);
   });
 });

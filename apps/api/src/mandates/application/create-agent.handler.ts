@@ -72,6 +72,7 @@ export class CreateAgentHandler implements ICommandHandler<CreateAgentCommand, A
       label: null,
       createdAt: now,
       revokedAt: null,
+      lastUsedAt: null,
     });
 
     await this.mandates.create(agent, mandate, builtinKey);

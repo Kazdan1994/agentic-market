@@ -58,6 +58,7 @@ async function setupMandate(perPurchaseCapMinor: number, totalBudgetMinor: numbe
       label: null,
       createdAt: now,
       revokedAt: null,
+      lastUsedAt: null,
     }),
   );
 }
