@@ -23,7 +23,7 @@ async function categoryIds(slugs: string[]): Promise<string[]> {
   return rows.map((r) => r.id);
 }
 
-async function createMandate() {
+async function createMandate(minTrustLevel?: "trusted" | "limited") {
   const ds = await getTestDataSource();
   const repo = new TypeOrmMandateRepository(ds);
   const agent = Agent.create({ id: AGENT_ID, userId: ALICE, name: "Runner", createdAt: NOW });
@@ -36,6 +36,7 @@ async function createMandate() {
       totalBudgetMinor: 15_000,
       categoryIds: await categoryIds(["audio", "sports"]),
       expiresAt: new Date("2030-01-01T00:00:00Z"),
+      ...(minTrustLevel && { minTrustLevel }),
     },
     NOW,
   );
@@ -70,6 +71,17 @@ describe("TypeOrmMandateRepository (Postgres)", () => {
     expect(loaded?.spentMinor).toBe(0);
     expect([...(loaded?.categoryIds ?? [])].sort()).toEqual([...mandate.categoryIds].sort());
     expect(loaded?.status(NOW)).toBe("active");
+  });
+
+  it("round-trips minTrustLevel, defaulting to trusted", async () => {
+    const { repo } = await createMandate();
+    expect((await repo.findById(MANDATE_ID))?.minTrustLevel).toBe("trusted");
+    await truncateAll();
+    const ds = await getTestDataSource();
+    await seedUsers(ds, new Argon2PasswordHasher(), "demo-password");
+    await seedCatalog(ds);
+    const { repo: second } = await createMandate("limited");
+    expect((await second.findById(MANDATE_ID))?.minTrustLevel).toBe("limited");
   });
 
   it("finds a mandate and its key by key hash", async () => {

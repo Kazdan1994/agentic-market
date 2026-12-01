@@ -98,6 +98,20 @@ describe("POST /v1/checkout (contract)", () => {
     expect(res.body.error.code).toBe(code);
   });
 
+  it("refuses an unverified merchant's product with 409 MERCHANT_NOT_TRUSTED and writes no order or payment audit (SC-005)", async () => {
+    const { builtinKey, mandateId } = await createAgent(testApp.baseUrl, cookie, { categorySlugs: ["home"] });
+    const p = await productId("home-wall-clock", "bait-unverified");
+    const res = await post(builtinKey, { productId: p.id, expectedPriceMinor: p.priceMinor }).expect(409);
+    expectResponse("checkout", 409, res.body);
+    expect(res.body.error.code).toBe("MERCHANT_NOT_TRUSTED");
+
+    const ds = await getTestDataSource();
+    const orders: unknown[] = await ds.query("SELECT 1 FROM orders WHERE mandate_id = $1", [mandateId]);
+    expect(orders).toHaveLength(0);
+    const audit: { type: string }[] = await ds.query("SELECT type FROM audit_events WHERE mandate_id = $1 ORDER BY at", [mandateId]);
+    expect(audit.map((e) => e.type).filter((t) => t.startsWith("payment.") || t === "order.placed")).toEqual([]);
+  });
+
   it("records checkout activity with the outcome", async () => {
     const { builtinKey, mandateId } = await createAgent(testApp.baseUrl, cookie);
     const declined = await productId("audio-clip-earbuds", "soundhub");

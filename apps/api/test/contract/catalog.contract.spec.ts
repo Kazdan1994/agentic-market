@@ -60,6 +60,58 @@ describe("catalog for agents (contract)", () => {
     expect(studio.eligibility).toEqual({ eligible: false, reasonCode: "over_budget" });
   });
 
+  it("shows the merchant trust fields and flags an unverified merchant ahead of the category (US1-AS4)", async () => {
+    const res = await request(testApp.baseUrl)
+      .get("/v1/catalog/search")
+      .query({ q: "wall clock", limit: 20 })
+      .set("Authorization", `Bearer ${key}`)
+      .expect(200);
+    expectResponse("searchCatalog", 200, res.body);
+    const bySlug = (slug: string) => res.body.find((p: { merchant: { slug: string } }) => p.merchant.slug === slug);
+
+    const bait = bySlug("bait-unverified");
+    expect(bait.merchant).toEqual({
+      id: expect.any(String),
+      slug: "bait-unverified",
+      name: "Bait Unverified",
+      trustLevel: "untrusted",
+      verificationStatus: "unverified",
+      deliveredOrderCount: 0,
+      disputeRateBp: 0,
+    });
+    expect(bait.eligibility).toEqual({ eligible: false, reasonCode: "merchant_not_trusted" });
+
+    const trusted = bySlug("homegoods");
+    expect(trusted.merchant).toMatchObject({ trustLevel: "trusted", verificationStatus: "verified" });
+    expect(trusted.eligibility.reasonCode).toBe("category_not_allowed");
+  });
+
+  it("flags a price far below the median of the item's counted offers (US2-AS3)", async () => {
+    const res = await request(testApp.baseUrl)
+      .get("/v1/catalog/search")
+      .query({ q: "air purifier", limit: 20 })
+      .set("Authorization", `Bearer ${key}`)
+      .expect(200);
+    expectResponse("searchCatalog", 200, res.body);
+    const purifiers: { merchant: { slug: string }; priceAnomaly: unknown }[] = res.body.filter(
+      (p: { itemRef: string }) => p.itemRef === "home-air-purifier",
+    );
+    const anomaly = (slug: string) => purifiers.find((p) => p.merchant.slug === slug)?.priceAnomaly;
+    // The median counts all four in-stock trusted offers, the bait included: (4000 + 4200) / 2.
+    expect(anomaly("bait-price")).toEqual({ flagged: true, referencePriceMinor: 4100, sampleSize: 4 });
+    expect(anomaly("techcorner")).toEqual({ flagged: false, referencePriceMinor: 4100, sampleSize: 4 });
+  });
+
+  it("reports no reference for an item with fewer than three counted offers", async () => {
+    const res = await request(testApp.baseUrl)
+      .get("/v1/catalog/search")
+      .query({ q: "headphones" })
+      .set("Authorization", `Bearer ${key}`)
+      .expect(200);
+    const studio = res.body.find((p: { itemRef: string }) => p.itemRef === "audio-studio-max");
+    expect(studio.priceAnomaly).toEqual({ flagged: false, referencePriceMinor: null, sampleSize: 0 });
+  });
+
   it("returns a product's current price and stock, or 404", async () => {
     const search = await request(testApp.baseUrl)
       .get("/v1/catalog/search")
