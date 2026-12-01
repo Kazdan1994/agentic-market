@@ -180,6 +180,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/mandates/{mandateId}/keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listMandateKeys"];
+        put?: never;
+        post: operations["createMandateKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/mandates/{mandateId}/keys/{keyId}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["revokeMandateKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/mandates/{mandateId}/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listMandateActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/checkout": {
         parameters: {
             query?: never;
@@ -446,6 +494,56 @@ export interface components {
             activeCount: number;
             endingSoon: components["schemas"]["EndingSoonResponse"] | null;
             running: components["schemas"]["RunningRunResponse"][];
+        };
+        MandateKeyResponse: {
+            /** Format: uuid */
+            id: string;
+            /** @description Last 4 characters of the key */
+            hint: string;
+            label: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastUsedAt: string | null;
+            /** Format: date-time */
+            revokedAt: string | null;
+        };
+        CreateMandateKeyDto: {
+            label?: string;
+        };
+        CreatedMandateKeyResponse: {
+            /** Format: uuid */
+            id: string;
+            /** @description Last 4 characters of the key */
+            hint: string;
+            label: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastUsedAt: string | null;
+            /** Format: date-time */
+            revokedAt: string | null;
+            /**
+             * @description Shown exactly once
+             * @example amk_...
+             */
+            secret: string;
+        };
+        ActivityEntryResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            at: string;
+            /** @enum {string} */
+            actor: "builtin_agent" | "outside_agent";
+            /** @description Last 4 characters of the key that made the call */
+            keyHint: string;
+            /** @enum {string} */
+            action: "search" | "view_product" | "view_mandate" | "checkout";
+            /** @enum {string} */
+            result: "ok" | "refused" | "declined" | "error";
+            /** @description Error code of a refused or failed call */
+            code: string | null;
         };
         CheckoutDto: {
             /** Format: uuid */
@@ -773,6 +871,97 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MandateResponse"];
+                };
+            };
+        };
+    };
+    listMandateKeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mandateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MandateKeyResponse"][];
+                };
+            };
+        };
+    };
+    createMandateKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mandateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateMandateKeyDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedMandateKeyResponse"];
+                };
+            };
+        };
+    };
+    revokeMandateKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mandateId: string;
+                keyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MandateKeyResponse"];
+                };
+            };
+        };
+    };
+    listMandateActivity: {
+        parameters: {
+            query?: {
+                actor?: "builtin_agent" | "outside_agent";
+            };
+            header?: never;
+            path: {
+                mandateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityEntryResponse"][];
                 };
             };
         };
