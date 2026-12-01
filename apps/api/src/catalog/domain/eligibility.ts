@@ -1,4 +1,6 @@
-export type IneligibilityReason = "over_budget" | "category_not_allowed" | "out_of_stock";
+import { meetsRequirement, type TrustLevel } from "./merchant-trust";
+
+export type IneligibilityReason = "merchant_not_trusted" | "over_budget" | "category_not_allowed" | "out_of_stock";
 
 export interface Eligibility {
   eligible: boolean;
@@ -10,12 +12,14 @@ export interface MandateSnapshot {
   perPurchaseCapMinor: number;
   remainingMinor: number;
   categoryIds: readonly string[];
+  minTrustLevel: Exclude<TrustLevel, "untrusted">;
 }
 
 export interface EligibilityInput {
   categoryId: string;
   priceMinor: number;
   stock: number;
+  merchantTrustLevel: TrustLevel;
 }
 
 /**
@@ -23,6 +27,9 @@ export interface EligibilityInput {
  * the full MandatePolicy; this hint is never the decision.
  */
 export function eligibilityOf(mandate: MandateSnapshot, product: EligibilityInput): Eligibility {
+  if (!meetsRequirement(product.merchantTrustLevel, mandate.minTrustLevel)) {
+    return { eligible: false, reasonCode: "merchant_not_trusted" };
+  }
   if (!mandate.categoryIds.includes(product.categoryId)) {
     return { eligible: false, reasonCode: "category_not_allowed" };
   }

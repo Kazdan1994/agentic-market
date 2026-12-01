@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { DataSource, type EntityManager } from "typeorm";
+import { toMerchantRef } from "../../catalog/domain/merchant";
 import { Product } from "../../catalog/domain/product";
 import type { ProductRecord } from "../../catalog/domain/product-repository";
 import { ProductEntity } from "../../catalog/infrastructure/catalog.entities";
@@ -28,6 +29,10 @@ interface LockedProductRow {
   listed_at: Date;
   m_slug: string;
   m_name: string;
+  m_verification_status: "verified" | "unverified";
+  m_first_listed_at: Date;
+  m_delivered_order_count: number;
+  m_dispute_rate_bp: number;
   c_slug: string;
   c_name: string;
 }
@@ -99,7 +104,9 @@ export class TypeOrmCheckoutUnitOfWork implements CheckoutUnitOfWork {
 
   private async lockProduct(manager: EntityManager, productId: string): Promise<ProductRecord | null> {
     const rows: LockedProductRow[] = await manager.query(
-      `SELECT p.*, m.slug AS m_slug, m.name AS m_name, c.slug AS c_slug, c.name AS c_name
+      `SELECT p.*, m.slug AS m_slug, m.name AS m_name, m.verification_status AS m_verification_status,
+              m.first_listed_at AS m_first_listed_at, m.delivered_order_count AS m_delivered_order_count,
+              m.dispute_rate_bp AS m_dispute_rate_bp, c.slug AS c_slug, c.name AS c_name
        FROM products p
        JOIN merchants m ON m.id = p.merchant_id
        JOIN categories c ON c.id = p.category_id
@@ -122,7 +129,15 @@ export class TypeOrmCheckoutUnitOfWork implements CheckoutUnitOfWork {
         stock: row.stock,
         listedAt: row.listed_at,
       }),
-      merchant: { id: row.merchant_id, slug: row.m_slug, name: row.m_name },
+      merchant: toMerchantRef({
+        id: row.merchant_id,
+        slug: row.m_slug,
+        name: row.m_name,
+        verificationStatus: row.m_verification_status,
+        firstListedAt: row.m_first_listed_at,
+        deliveredOrderCount: row.m_delivered_order_count,
+        disputeRateBp: row.m_dispute_rate_bp,
+      }),
       category: { id: row.category_id, slug: row.c_slug, name: row.c_name },
     };
   }

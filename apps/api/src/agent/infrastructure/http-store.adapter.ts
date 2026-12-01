@@ -10,16 +10,24 @@ interface ApiProduct {
   name: string;
   description: string;
   category: { name: string };
-  merchant: { name: string };
+  merchant: {
+    name: string;
+    trustLevel: Candidate["merchantTrustLevel"];
+    verificationStatus: Candidate["merchantFacts"]["verificationStatus"];
+    deliveredOrderCount: number;
+    disputeRateBp: number;
+  };
   price: { amountMinor: number; currency: string };
   listedAt: string;
   eligibility?: Candidate["eligibility"];
+  priceAnomaly: Candidate["priceAnomaly"];
 }
 
 interface ApiMandate {
   status: StoreMandate["status"];
   perPurchaseCap: { amountMinor: number; currency: string };
   remaining: { amountMinor: number; currency: string };
+  minTrustLevel: StoreMandate["minTrustLevel"];
 }
 
 // A run holds its mandate's "one run at a time" slot, so a store call must never hang.
@@ -33,10 +41,17 @@ const toCandidate = (p: ApiProduct): Candidate => ({
   description: p.description,
   categoryName: p.category.name,
   merchantName: p.merchant.name,
+  merchantTrustLevel: p.merchant.trustLevel,
+  merchantFacts: {
+    verificationStatus: p.merchant.verificationStatus,
+    deliveredOrderCount: p.merchant.deliveredOrderCount,
+    disputeRateBp: p.merchant.disputeRateBp,
+  },
   priceMinor: p.price.amountMinor,
   currency: p.price.currency,
   listedAt: new Date(p.listedAt),
   eligibility: p.eligibility ?? { eligible: true, reasonCode: null },
+  priceAnomaly: p.priceAnomaly,
 });
 
 /** Calls the API's own public endpoints over loopback, like any outside agent (R8). */
@@ -54,6 +69,7 @@ export class HttpStoreAdapter implements StorePort {
       perPurchaseCapMinor: m.perPurchaseCap.amountMinor,
       remainingMinor: m.remaining.amountMinor,
       currency: m.remaining.currency,
+      minTrustLevel: m.minTrustLevel,
     };
   }
 

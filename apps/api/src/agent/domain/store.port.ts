@@ -11,6 +11,7 @@ export interface StoreContext {
 
 export interface StoreMandate extends MandateLimits {
   status: MandateStatus;
+  minTrustLevel: "trusted" | "limited";
 }
 
 export interface CheckoutRequest {

@@ -37,6 +37,7 @@ export class InMemoryStore implements StorePort {
       perPurchaseCapMinor: this.mandate.perPurchaseCapMinor,
       remainingMinor: this.mandate.remainingMinor,
       currency: this.mandate.currency,
+      minTrustLevel: this.mandate.minTrustLevel,
     };
   }
 
@@ -45,7 +46,12 @@ export class InMemoryStore implements StorePort {
     if (this.throwOnSearch) throw this.throwOnSearch;
     return this.products.map((p) => ({
       ...p.candidate,
-      eligibility: eligibilityOf(this.mandate, { categoryId: p.categoryId, priceMinor: p.candidate.priceMinor, stock: p.stock }),
+      eligibility: eligibilityOf(this.mandate, {
+        categoryId: p.categoryId,
+        priceMinor: p.candidate.priceMinor,
+        stock: p.stock,
+        merchantTrustLevel: p.candidate.merchantTrustLevel,
+      }),
     }));
   }
 
@@ -72,6 +78,7 @@ export class InMemoryStore implements StorePort {
       this.mandate,
       {
         categoryId: product.categoryId,
+        merchantTrustLevel: product.candidate.merchantTrustLevel,
         price: Money.of(product.candidate.priceMinor, product.candidate.currency),
         isInStock: () => product.stock > 0,
       },

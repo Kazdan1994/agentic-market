@@ -127,7 +127,12 @@ export class CheckoutHandler implements ICommandHandler<CheckoutCommand, OrderRe
       });
 
     await audit("checkout.attempted", { expectedPriceMinor: command.expectedPriceMinor });
-    const authorization = this.policy.authorize(mandate, product, command.expectedPriceMinor, now);
+    const authorization = this.policy.authorize(
+      mandate,
+      { categoryId: product.categoryId, price: product.price, isInStock: () => product.isInStock(), merchantTrustLevel: merchant.trustLevel },
+      command.expectedPriceMinor,
+      now,
+    );
     if (!authorization.allowed) {
       await audit("mandate.check.refused", { code: authorization.code, priceMinor: price.amountMinor });
       return { kind: "refused", code: authorization.code, amountMinor: price.amountMinor };

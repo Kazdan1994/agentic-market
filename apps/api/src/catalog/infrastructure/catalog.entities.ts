@@ -10,6 +10,18 @@ export class MerchantEntity {
 
   @Column({ type: "text" })
   name!: string;
+
+  @Column({ name: "verification_status", type: "enum", enum: ["verified", "unverified"], enumName: "merchant_verification" })
+  verificationStatus!: "verified" | "unverified";
+
+  @Column({ name: "first_listed_at", type: "timestamptz" })
+  firstListedAt!: Date;
+
+  @Column({ name: "delivered_order_count", type: "integer" })
+  deliveredOrderCount!: number;
+
+  @Column({ name: "dispute_rate_bp", type: "integer" })
+  disputeRateBp!: number;
 }
 
 @Entity({ name: "categories" })
