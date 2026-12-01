@@ -71,6 +71,7 @@ components:
                 - MANDATE_NOT_ACTIVE
                 - OVER_PER_PURCHASE_CAP
                 - OVER_REMAINING_BUDGET
+                - MERCHANT_NOT_TRUSTED
                 - CATEGORY_NOT_ALLOWED
                 - OUT_OF_STOCK
                 - PRICE_CHANGED
@@ -98,6 +99,10 @@ components:
         id: { type: string, format: uuid }
         slug: { type: string }
         name: { type: string }
+        trustLevel: { type: string, enum: [trusted, limited, untrusted] }
+        verificationStatus: { type: string, enum: [verified, unverified] }
+        deliveredOrderCount: { type: integer, minimum: 0 }
+        disputeRateBp: { type: integer, minimum: 0, maximum: 10000 }
 
     Product:
       type: object
@@ -119,7 +124,7 @@ components:
 
     Mandate:
       type: object
-      required: [id, status, perPurchaseCap, totalBudget, spent, remaining, categories, expiresAt, createdAt]
+      required: [id, status, perPurchaseCap, totalBudget, spent, remaining, categories, minTrustLevel, expiresAt, createdAt]
       properties:
         id: { type: string, format: uuid }
         status: { $ref: "#/components/schemas/MandateStatus" }
@@ -128,6 +133,7 @@ components:
         spent: { $ref: "#/components/schemas/Money" }
         remaining: { $ref: "#/components/schemas/Money" }
         categories: { type: array, items: { $ref: "#/components/schemas/Category" }, minItems: 1 }
+        minTrustLevel: { type: string, enum: [trusted, limited] }
         expiresAt: { type: string, format: date-time }
         revokedAt: { type: [string, "null"], format: date-time }
         createdAt: { type: string, format: date-time }
@@ -177,6 +183,7 @@ components:
         totalBudgetMinor: { type: integer, minimum: 1 }
         categorySlugs: { type: array, items: { type: string }, minItems: 1, uniqueItems: true }
         expiresAt: { type: string, format: date-time }
+        minTrustLevel: { type: string, enum: [trusted, limited], default: trusted }
 
     MandateKey:
       type: object
@@ -212,7 +219,7 @@ components:
         strategy: { type: [string, "null"], enum: [ai, rules, null] }
         fallbackReason:
           type: [string, "null"]
-          enum: [not_configured, forced_rules, unavailable, timeout, api_error, unusable_answer, ineligible_choice, no_eligible_candidates, null]
+          enum: [not_configured, forced_rules, unavailable, timeout, api_error, unusable_answer, ineligible_choice, suspicious_choice, no_eligible_candidates, null]
         orderId: { type: [string, "null"], format: uuid }
         startedAt: { type: string, format: date-time }
         endedAt: { type: [string, "null"], format: date-time }
@@ -230,9 +237,9 @@ components:
           type: object
           additionalProperties: true
           description: >
-            Evaluation entries hold verdict (kept|discarded), reasonCode (over_budget,
-            category_not_allowed, out_of_stock, weaker_match, cheaper_offer_elsewhere),
-            merchant and price.
+            Evaluation entries hold verdict (kept|discarded|suspicious), reasonCode
+            (merchant_not_trusted, price_anomaly, over_budget, category_not_allowed, out_of_stock,
+            weaker_match, cheaper_offer_elsewhere), merchant, price, trustLevel and priceAnomaly.
 
     ActivityEntry:
       type: object
@@ -284,7 +291,7 @@ components:
       description: VALIDATION_FAILED with field-level details
       content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
     MandateRefusal:
-      description: Mandate rule refused the action (MANDATE_*, OVER_*, CATEGORY_NOT_ALLOWED, OUT_OF_STOCK, PRICE_CHANGED)
+      description: Mandate rule refused the action (MANDATE_*, OVER_*, MERCHANT_NOT_TRUSTED, CATEGORY_NOT_ALLOWED, OUT_OF_STOCK, PRICE_CHANGED)
       content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
 
 paths:
@@ -607,8 +614,15 @@ paths:
                   allOf:
                     - $ref: "#/components/schemas/Product"
                     - type: object
-                      required: [eligibility]
+                      required: [eligibility, priceAnomaly]
                       properties:
+                        priceAnomaly:
+                          type: object
+                          required: [flagged, referencePriceMinor, sampleSize]
+                          properties:
+                            flagged: { type: boolean }
+                            referencePriceMinor: { type: [integer, "null"], minimum: 0 }
+                            sampleSize: { type: integer, minimum: 0 }
                         eligibility:
                           type: object
                           required: [eligible]
@@ -616,7 +630,7 @@ paths:
                             eligible: { type: boolean }
                             reasonCode:
                               type: [string, "null"]
-                              enum: [over_budget, category_not_allowed, out_of_stock, null]
+                              enum: [merchant_not_trusted, over_budget, category_not_allowed, out_of_stock, null]
         "401": { $ref: "#/components/responses/Unauthorized" }
         "409": { $ref: "#/components/responses/MandateRefusal" }
 

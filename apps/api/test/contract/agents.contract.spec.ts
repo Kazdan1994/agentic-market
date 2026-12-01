@@ -41,6 +41,31 @@ describe("agents (contract)", () => {
     expect(res.body.mandate.categories).toEqual([{ slug: "audio", name: "Audio" }]);
   });
 
+  it("defaults minTrustLevel to trusted and accepts limited", async () => {
+    const byDefault = await request(testApp.baseUrl).post("/v1/agents").set("Cookie", alice).send(validBody()).expect(201);
+    expectResponse("createAgent", 201, byDefault.body);
+    expect(byDefault.body.mandate.minTrustLevel).toBe("trusted");
+
+    const limited = await request(testApp.baseUrl)
+      .post("/v1/agents")
+      .set("Cookie", alice)
+      .send({ ...validBody(), minTrustLevel: "limited" })
+      .expect(201);
+    expect(limited.body.mandate.minTrustLevel).toBe("limited");
+    const read = await request(testApp.baseUrl).get(`/v1/agents/${limited.body.id}`).set("Cookie", alice).expect(200);
+    expect(read.body.mandate.minTrustLevel).toBe("limited");
+  });
+
+  it.each(["untrusted", "high", "", 1])("rejects minTrustLevel %j with 400 VALIDATION_FAILED", async (minTrustLevel) => {
+    const res = await request(testApp.baseUrl)
+      .post("/v1/agents")
+      .set("Cookie", alice)
+      .send({ ...validBody(), minTrustLevel })
+      .expect(400);
+    expect(res.body.error.code).toBe("VALIDATION_FAILED");
+    expect(Object.keys(res.body.error.details)).toContain("minTrustLevel");
+  });
+
   it.each([
     [{ name: "" }, "name"],
     [{ perPurchaseCapMinor: 0 }, "perPurchaseCapMinor"],

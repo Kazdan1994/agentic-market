@@ -1,6 +1,6 @@
 import type { Category } from "../../catalog/domain/category";
 import type { Agent } from "../domain/agent";
-import type { Mandate } from "../domain/mandate";
+import type { Mandate, MinTrustLevel } from "../domain/mandate";
 import type { MandateStatus } from "../domain/mandate-status";
 
 export interface MoneyView {
@@ -16,6 +16,7 @@ export interface MandateView {
   spent: MoneyView;
   remaining: MoneyView;
   categories: { slug: string; name: string }[];
+  minTrustLevel: MinTrustLevel;
   expiresAt: string;
   revokedAt: string | null;
   createdAt: string;
@@ -43,6 +44,7 @@ export function toMandateView(mandate: Mandate, allCategories: readonly Category
       const category = byId.get(id);
       return category ? [{ slug: category.slug, name: category.name }] : [];
     }),
+    minTrustLevel: mandate.minTrustLevel,
     expiresAt: mandate.expiresAt.toISOString(),
     revokedAt: mandate.revokedAt?.toISOString() ?? null,
     createdAt: mandate.createdAt.toISOString(),

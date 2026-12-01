@@ -72,3 +72,32 @@ export async function productId(itemRef: string, merchantSlug: string): Promise<
   if (!row) throw new Error(`no product ${itemRef} at ${merchantSlug}`);
   return { id: (row as { id: string }).id, priceMinor: (row as { price_minor: number }).price_minor };
 }
+
+/** Starts a run for the mandate and waits until it completes. Returns the run and its decision log. */
+export async function runToCompletion(
+  baseUrl: string,
+  cookie: string,
+  mandateId: string,
+  text: string,
+): Promise<{ run: Record<string, unknown> & { id: string; outcome: string; orderId: string | null }; log: LogEntry[] }> {
+  const started = await request(baseUrl).post(`/v1/mandates/${mandateId}/runs`).set("Cookie", cookie).send({ request: text });
+  if (started.status !== 202) throw new Error(`start run failed with ${started.status}: ${JSON.stringify(started.body)}`);
+  const deadline = Date.now() + 30_000;
+  for (;;) {
+    const res = await request(baseUrl).get(`/v1/runs/${started.body.id}`).set("Cookie", cookie).expect(200);
+    if (res.body.status === "completed") {
+      const log = await request(baseUrl).get(`/v1/runs/${started.body.id}/log`).set("Cookie", cookie).expect(200);
+      return { run: res.body, log: log.body as LogEntry[] };
+    }
+    if (Date.now() > deadline) throw new Error(`run ${started.body.id} still running after 30 s`);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+}
+
+export interface LogEntry {
+  seq: number;
+  step: string;
+  message: string;
+  productId: string | null;
+  data: Record<string, unknown>;
+}
