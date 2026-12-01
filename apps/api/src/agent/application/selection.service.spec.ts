@@ -58,4 +58,62 @@ describe("SelectionService", () => {
     expect(result).toMatchObject({ productId: null, strategy: "rules", fallbackReason: "no_eligible_candidates" });
     expect(model.calls).toBe(0);
   });
+
+  describe("suspicious choice (US3)", () => {
+    const BAIT = candidate({ productId: "bait", priceMinor: 1_200 });
+    const OK = candidate({ productId: "ok", priceMinor: 4_000 });
+    const OTHER = candidate({ productId: "other", priceMinor: 5_000 });
+
+    const suspiciousChoice = (chosen: string, suspicious: string[]): AiSelectionResult => ({
+      selection: {
+        productId: chosen,
+        reason: "Cheapest match.",
+        evaluations: [BAIT, OK, OTHER].map((c) => ({
+          productId: c.productId,
+          verdict: suspicious.includes(c.productId) ? ("suspicious" as const) : c.productId === chosen ? ("kept" as const) : ("discarded" as const),
+          reason: `reason ${c.productId}`,
+        })),
+        strategy: "ai",
+        fallbackReason: null,
+      },
+    });
+    const service = (result: AiSelectionResult) => new SelectionService(CONFIGURED, new RuleBasedSelector(), ai(result));
+
+    it("replaces a suspicious choice by the rules on the remaining offers", async () => {
+      const result = await service(suspiciousChoice("bait", ["bait"])).select("earbuds", [BAIT, OK, OTHER]);
+      expect(result).toMatchObject({
+        productId: "ok",
+        strategy: "rules",
+        fallbackReason: "suspicious_choice",
+        suspiciousChoiceRejected: { productId: "bait", reason: "reason bait" },
+      });
+    });
+
+    it("also leaves out other offers the AI marked suspicious", async () => {
+      const result = await service(suspiciousChoice("bait", ["bait", "ok"])).select("earbuds", [BAIT, OK, OTHER]);
+      expect(result).toMatchObject({ productId: "other", fallbackReason: "suspicious_choice" });
+    });
+
+    it("keeps the suspicious verdicts among the evaluations", async () => {
+      const result = await service(suspiciousChoice("bait", ["bait"])).select("earbuds", [BAIT, OK, OTHER]);
+      expect(result.evaluations.filter((e) => e.verdict === "suspicious").map((e) => e.productId)).toEqual(["bait"]);
+      expect(result.evaluations.some((e) => e.productId === "ok" && e.verdict === "kept")).toBe(true);
+    });
+
+    it("chooses nothing when every offer is suspicious", async () => {
+      const result = await service(suspiciousChoice("bait", ["bait", "ok", "other"])).select("earbuds", [BAIT, OK, OTHER]);
+      expect(result).toMatchObject({
+        productId: null,
+        strategy: "rules",
+        fallbackReason: "suspicious_choice",
+        suspiciousChoiceRejected: { productId: "bait" },
+      });
+    });
+
+    it("accepts a choice that is not suspicious", async () => {
+      const result = await service(suspiciousChoice("ok", ["bait"])).select("earbuds", [BAIT, OK, OTHER]);
+      expect(result).toMatchObject({ productId: "ok", strategy: "ai", fallbackReason: null });
+      expect(result.suspiciousChoiceRejected).toBeUndefined();
+    });
+  });
 });

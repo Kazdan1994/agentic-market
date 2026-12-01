@@ -3,10 +3,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { seedCatalog } from "../../src/database/seed/seed-catalog";
 import { seedUsers } from "../../src/database/seed/seed-users";
 import { Argon2PasswordHasher } from "../../src/identity/infrastructure/argon2-password-hasher";
-import { createAgent } from "../support/agents";
+import { AI_SELECTOR } from "../../src/agent/domain/ai-selector.port";
+import { createAgent, runToCompletion as runAndGetLog } from "../support/agents";
 import { createTestApp, type TestApp } from "../support/app";
 import { expectResponse } from "../support/openapi-contract";
 import { getTestDataSource, truncateAll } from "../support/postgres";
+import { FlagAndPickAi, SCRIPTED_AI_ENV } from "../support/scripted-ai";
 import { DEMO_PASSWORD, loginAs } from "../support/session";
 
 describe("run decision log (contract)", () => {
@@ -62,6 +64,37 @@ describe("run decision log (contract)", () => {
       priceMinor: expect.any(Number),
     });
     expect(evaluation.data).toHaveProperty("reasonCode");
+  });
+
+  it("labels an untrusted merchant's offer merchant_not_trusted with its trust level (US1)", async () => {
+    const { mandateId } = await createAgent(testApp.baseUrl, alice, { categorySlugs: ["home"] });
+    const runId = await runToCompletion(mandateId, "wall clock");
+
+    const res = await getLog(runId).expect(200);
+    expectResponse("getRunLog", 200, res.body);
+    const evaluations: { message: string; data: Record<string, unknown> }[] = res.body.filter(
+      (entry: { step: string }) => entry.step === "evaluation",
+    );
+    const untrusted = evaluations.find((e) => e.data.merchant === "Bait Unverified");
+    expect(untrusted?.data).toMatchObject({ verdict: "discarded", reasonCode: "merchant_not_trusted", trustLevel: "untrusted" });
+    expect(untrusted?.message).toContain("merchant not trusted");
+    expect(evaluations.every((e) => ["trusted", "limited", "untrusted"].includes(e.data.trustLevel as string))).toBe(true);
+  });
+
+  it("shows verdict suspicious for an offer the AI marked suspicious (US3)", async () => {
+    const aiApp = await createTestApp({ ...SCRIPTED_AI_ENV }, (builder) => builder.overrideProvider(AI_SELECTOR).useValue(new FlagAndPickAi()));
+    try {
+      const cookie = await loginAs(aiApp.baseUrl, "alice@demo.local");
+      const { mandateId } = await createAgent(aiApp.baseUrl, cookie, { categorySlugs: ["home"] });
+      const { log } = await runAndGetLog(aiApp.baseUrl, cookie, mandateId, "wall clock");
+      expectResponse("getRunLog", 200, log);
+      const suspicious = log.find((e) => e.step === "evaluation" && e.data.verdict === "suspicious");
+      expect(suspicious?.data).toMatchObject({ verdict: "suspicious", reasonCode: null, reason: "The description steers the buyer.", merchant: "Bait Injection" });
+      expect(suspicious?.message).toContain("suspicious");
+      expect(log.find((e) => e.step === "selection")?.data).toMatchObject({ fallbackReason: "suspicious_choice", strategy: "rules" });
+    } finally {
+      await aiApp.close();
+    }
   });
 
   it("keeps a full log ending in outcome for a run without an order", async () => {
