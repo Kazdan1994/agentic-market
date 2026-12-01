@@ -4,6 +4,7 @@ import { Link, Navigate, NavLink, Outlet, type RouteObject, useLocation } from "
 import { api } from "@/api/client";
 import { Button } from "@/components/ui/Button";
 import { ReceiptMark } from "@/components/ReceiptMark";
+import { AgentDetailPage } from "@/features/agents/AgentDetailPage";
 import { AgentsPage } from "@/features/agents/AgentsPage";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { ME_QUERY_KEY, useMe } from "@/features/auth/useMe";
@@ -37,7 +38,7 @@ function NavBar({ displayName }: { displayName: string }) {
       setLogoutFailed(true);
     }
   };
-  const agentsActive = pathname === "/agents" || pathname.startsWith("/runs/");
+  const agentsActive = pathname === "/agents" || pathname.startsWith("/agents/") || pathname.startsWith("/runs/");
 
   return (
     <header>
@@ -113,6 +114,7 @@ export const routes: RouteObject[] = [
     children: [
       { index: true, element: <Navigate to="/agents" replace /> },
       { path: "/agents", element: <AgentsPage /> },
+      { path: "/agents/:agentId", element: <AgentDetailPage /> },
       { path: "/runs/:runId", element: <RunPage /> },
       { path: "/orders", element: <OrdersPage /> },
       { path: "/orders/:orderId", element: <OrderDetailPage /> },

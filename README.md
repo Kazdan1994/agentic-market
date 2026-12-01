@@ -107,6 +107,7 @@ than the 10 s limit, in which case that run falls back to rules. `GET /health` r
 | `yarn build` | Builds both apps |
 | `yarn workspace api export:openapi` | Writes `apps/api/openapi.json` |
 | `yarn workspace web generate:api` | Regenerates the typed web client from it |
+| `yarn workspace api mcp-demo` | Runs a scripted outside agent. Needs `MCP_URL` and `MCP_KEY` |
 
 Run the full gate before committing:
 
@@ -120,4 +121,29 @@ The spec, plan, data model, API contracts and end-to-end scenarios are in
 [`specs/001-agent-mandate-checkout/`](specs/001-agent-mandate-checkout/). Start with
 [`quickstart.md`](specs/001-agent-mandate-checkout/quickstart.md).
 
-The spec also describes an MCP tool interface for third-party agents. It is not built yet.
+## Outside agents (MCP)
+
+An outside agent can shop under a mandate through the Model Context Protocol (MCP).
+The agent uses the same limits as the built-in agent.
+
+The interface address is `<origin>/mcp`. In development, the address is `http://localhost:5173/mcp`.
+The transport is Streamable HTTP. The agent sends `Authorization: Bearer amk_...` with each request.
+
+1. Open an agent page: select **Keys and activity** on the agent card.
+2. Select **Create key**. Copy the key at once, because the page shows it only one time.
+3. Give the address and the key to the MCP client.
+
+The server has four tools: `search_catalog`, `get_product`, `get_mandate` and `checkout`.
+Each tool description states the units and the retry rule. Each agent can have 5 active keys.
+The activity list on the agent page shows every call, newest first.
+
+To test the interface without an AI client, run the scripted agent.
+The script needs only the address and a key.
+
+```bash
+MCP_URL=http://localhost:5173/mcp MCP_KEY=amk_... yarn workspace api mcp-demo
+```
+
+The script lists the tools, buys one product and retries the purchase. Then it tries a product above the cap.
+The script exits with code 0 when every step behaves as expected.
+Details: [`specs/004-mcp-agent-access/`](specs/004-mcp-agent-access/).
