@@ -15,3 +15,4 @@ apps/api/openapi.json
 .pnp.*
 .taste-skill
 .impeccable
+apps/api/.vitest/json/output.json
