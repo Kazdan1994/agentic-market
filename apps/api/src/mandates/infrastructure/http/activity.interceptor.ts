@@ -3,6 +3,7 @@ import { Reflector } from "@nestjs/core";
 import { PinoLogger } from "nestjs-pino";
 import { catchError, from, mergeMap, type Observable, throwError } from "rxjs";
 import { DomainError } from "../../../shared/errors/domain-error";
+import { resultOf } from "../../domain/activity-result";
 import {
   type ActivityAction,
   type ActivityResult,
@@ -11,16 +12,6 @@ import {
 } from "../../domain/mandate-activity-log";
 import { MANDATE_ACTION } from "./mandate-action.decorator";
 import type { RequestWithMandate } from "./mandate-key.guard";
-
-const REFUSAL_PREFIXES = ["MANDATE_", "OVER_"];
-const REFUSAL_CODES = new Set(["CATEGORY_NOT_ALLOWED", "OUT_OF_STOCK", "PRICE_CHANGED", "INVALID_REQUEST"]);
-
-function resultOf(error: unknown): ActivityResult {
-  if (!(error instanceof DomainError)) return "error";
-  if (error.code === "PAYMENT_DECLINED") return "declined";
-  if (REFUSAL_CODES.has(error.code) || REFUSAL_PREFIXES.some((p) => error.code.startsWith(p))) return "refused";
-  return "error";
-}
 
 /**
  * Writes one activity row and one log line for each key-authenticated request that passed
@@ -51,7 +42,7 @@ export class ActivityInterceptor implements NestInterceptor {
     return next.handle().pipe(
       catchError((error: unknown) => {
         const code = error instanceof DomainError ? error.code : "INTERNAL_ERROR";
-        return from(record(resultOf(error), { code })).pipe(mergeMap(() => throwError(() => error)));
+        return from(record(resultOf(code), { code })).pipe(mergeMap(() => throwError(() => error)));
       }),
       mergeMap((value) => from(record("ok", {}).then(() => value))),
     );

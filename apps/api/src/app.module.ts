@@ -8,6 +8,7 @@ import { CheckoutModule } from "./checkout/checkout.module";
 import { migrations } from "./database/migrations";
 import { IdentityModule } from "./identity/identity.module";
 import { MandatesModule } from "./mandates/mandates.module";
+import { McpModule } from "./mcp/mcp.module";
 import { APP_CONFIG, type AppConfig } from "./shared/config/app-config";
 import { LoggerModule } from "./shared/logging/logger.module";
 import { SharedModule } from "./shared/shared.module";
@@ -34,6 +35,7 @@ import { SharedModule } from "./shared/shared.module";
     MandatesModule,
     CheckoutModule,
     AgentModule,
+    McpModule,
   ],
 })
 export class AppModule {}
