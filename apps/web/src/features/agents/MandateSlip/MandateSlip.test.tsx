@@ -31,6 +31,11 @@ describe("MandateSlip", () => {
   const agent = makeAgent({ name: "Pantry restock", spent: 5750 }) as Agent;
   const orders = [order("1", 2290, "Dishwasher tablets"), order("2", 3460, "Oat milk")];
 
+  it("links to the agent page for keys and activity", () => {
+    const slip = renderSlip(agent, orders);
+    expect(slip.getByRole("link", { name: "Keys and activity" })).toHaveAttribute("href", `/agents/${agent.id}`);
+  });
+
   it("prints the mandate like a receipt", () => {
     const slip = renderSlip(agent, orders);
     expect(slip.getByRole("heading", { name: "Pantry restock" })).toBeInTheDocument();
