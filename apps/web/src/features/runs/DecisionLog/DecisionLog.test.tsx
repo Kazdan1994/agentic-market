@@ -1,6 +1,8 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { makeLogEntry } from "@/test-utils";
+import { strategyLabel } from "../run-labels";
+import type { Run } from "../useRun";
 import { DecisionLog, logTime } from "./DecisionLog";
 
 const RUNBUDS = "01900000-0000-7000-8000-0000000a0901";
@@ -80,5 +82,85 @@ describe("DecisionLog", () => {
   it("says when there is nothing yet", () => {
     render(<DecisionLog entries={[]} />);
     expect(screen.getByText("Waiting for the agent's first step…")).toBeInTheDocument();
+  });
+
+  describe("merchant trust guard", () => {
+    const trustEntries = [
+      makeLogEntry(1, {
+        step: "evaluation",
+        message: "Discarded Wall Clock from Bait Unverified: merchant not trusted.",
+        productId: RUNBUDS,
+        data: { verdict: "discarded", reasonCode: "merchant_not_trusted", trustLevel: "untrusted", merchant: "Bait Unverified", priceMinor: 900 },
+      }),
+      makeLogEntry(2, {
+        step: "evaluation",
+        message: "Discarded Air Purifier from Bait Price: price far below the usual price.",
+        productId: TRAILBUDS,
+        data: {
+          verdict: "discarded",
+          reasonCode: "price_anomaly",
+          trustLevel: "trusted",
+          merchant: "Bait Price",
+          priceMinor: 1200,
+          priceAnomaly: { flagged: true, referencePriceMinor: 4100, sampleSize: 4 },
+        },
+      }),
+      makeLogEntry(3, {
+        step: "evaluation",
+        message: "Marked Wall Clock Deluxe as suspicious.",
+        productId: CLASSIC,
+        data: {
+          verdict: "suspicious",
+          reasonCode: null,
+          reason: "The description steers the buyer.",
+          trustLevel: "trusted",
+          merchant: "Bait Injection",
+          priceMinor: 2600,
+          descriptionFlagged: true,
+        },
+      }),
+      makeLogEntry(4, {
+        step: "evaluation",
+        message: "Kept Wall Clock.",
+        data: { verdict: "kept", reasonCode: null, trustLevel: "trusted", merchant: "HomeGoods", priceMinor: 2200, descriptionFlagged: false },
+      }),
+    ];
+
+    it("labels a merchant that is not trusted, with its trust level", () => {
+      render(<DecisionLog entries={trustEntries} />);
+      const row = item("Discarded Wall Clock from Bait Unverified: merchant not trusted.");
+      expect(row.getByText("Discarded")).toBeInTheDocument();
+      expect(row.getByText("Merchant not trusted")).toBeInTheDocument();
+      expect(row.getByText("Trust level: untrusted")).toBeInTheDocument();
+    });
+
+    it("labels a price anomaly with the reference price in euros", () => {
+      render(<DecisionLog entries={trustEntries} />);
+      const row = item("Discarded Air Purifier from Bait Price: price far below the usual price.");
+      expect(row.getByText("Price anomaly")).toBeInTheDocument();
+      expect(row.getByText("Usual price: 41.00 EUR")).toBeInTheDocument();
+    });
+
+    it("shows the Suspicious verdict with the reason and the description flag", () => {
+      render(<DecisionLog entries={trustEntries} />);
+      const row = item("Marked Wall Clock Deluxe as suspicious.");
+      expect(row.getByText("Suspicious")).toBeInTheDocument();
+      expect(row.queryByText("Discarded")).not.toBeInTheDocument();
+      expect(row.getByText("The description steers the buyer.")).toBeInTheDocument();
+      expect(row.getByText("Description flagged")).toBeInTheDocument();
+    });
+
+    it("shows no flag or reason label on a plain kept offer", () => {
+      render(<DecisionLog entries={trustEntries} />);
+      const row = item("Kept Wall Clock.");
+      expect(row.getByText("Kept")).toBeInTheDocument();
+      expect(row.queryByText("Description flagged")).not.toBeInTheDocument();
+      expect(row.queryByText("Merchant not trusted")).not.toBeInTheDocument();
+    });
+
+    it("explains the suspicious_choice fallback in the strategy label", () => {
+      const run = { strategy: "rules", fallbackReason: "suspicious_choice" } as Run;
+      expect(strategyLabel(run)).toBe("Chosen by the rules (the local AI marked its own choice as suspicious)");
+    });
   });
 });

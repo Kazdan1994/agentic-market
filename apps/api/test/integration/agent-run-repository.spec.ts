@@ -83,6 +83,13 @@ describe("TypeOrmAgentRunRepository (Postgres)", () => {
     expect((await repo.findRunning()).map((r) => r.id)).toEqual(["00000000-0000-7000-8000-000000000102"]);
   });
 
+  it("persists the suspicious_choice fallback reason", async () => {
+    const run = newRun("00000000-0000-7000-8000-000000000101");
+    await repo.insert(run);
+    await repo.complete(run.complete({ outcome: "no_eligible_product", strategy: "rules", fallbackReason: "suspicious_choice", orderId: null, now: new Date() }));
+    expect((await repo.findById(run.id))?.fallbackReason).toBe("suspicious_choice");
+  });
+
   it("returns log entries in seq order, after a given seq", async () => {
     const run = newRun("00000000-0000-7000-8000-000000000101");
     await repo.insert(run);

@@ -1,0 +1,482 @@
+[
+  {
+    "request": "wireless running earbuds",
+    "profile": "everything",
+    "outcome": "order_placed",
+    "merchant": "techcorner",
+    "product": "RunBuds Pro Running Earbuds",
+    "unitPriceMinor": 7900
+  },
+  {
+    "request": "wireless running earbuds",
+    "profile": "active",
+    "outcome": "payment_declined",
+    "merchant": null,
+    "product": null,
+    "unitPriceMinor": null
+  },
+  {
+    "request": "wireless running earbuds",
+    "profile": "household",
+    "outcome": "no_eligible_product",
+    "merchant": null,
+    "product": null,
+    "unitPriceMinor": null
+  },
+  {
+    "request": "wireless running earbuds",
+    "profile": "generous",
+    "outcome": "order_placed",
+    "merchant": "techcorner",
+    "product": "RunBuds Pro Running Earbuds",
+    "unitPriceMinor": 7900
+  },
+  {
+    "request": "portable speaker",
+    "profile": "everything",
+    "outcome": "order_placed",
+    "merchant": "soundhub",
+    "product": "BassBox Mini",
+    "unitPriceMinor": 4900
+  },
+  {
+    "request": "portable speaker",
+    "profile": "active",
+    "outcome": "order_placed",
+    "merchant": "soundhub",
+    "product": "BassBox Mini",
+    "unitPriceMinor": 4900
+  },
+  {
+    "request": "portable speaker",
+    "profile": "household",
+    "outcome": "no_eligible_product",
+    "merchant": null,
+    "product": null,
+    "unitPriceMinor": null
+  },
+  {
+    "request": "portable speaker",
+    "profile": "generous",
+    "outcome": "order_placed",
+    "merchant": "soundhub",
+    "product": "BassBox Mini",
+    "unitPriceMinor": 4900
+  },
+  {
+    "request": "headphones",
+    "profile": "everything",
+    "outcome": "order_placed",
+    "merchant": "soundhub",
+    "product": "Kids Headphones",
+    "unitPriceMinor": 2900
+  },
+  {
+    "request": "headphones",
+    "profile": "active",
+    "outcome": "order_placed",
+    "merchant": "soundhub",
+    "product": "Kids Headphones",
+    "unitPriceMinor": 2900
+  },
+  {
+    "request": "headphones",
+    "profile": "household",
+    "outcome": "no_eligible_product",
+    "merchant": null,
+    "product": null,
+    "unitPriceMinor": null
+  },
+  {
+    "request": "headphones",
+    "profile": "generous",
+    "outcome": "order_placed",
+    "merchant": "soundhub",
+    "product": "Kids Headphones",
+    "unitPriceMinor": 2900
+  },
+  {
+    "request": "desk lamp",
+    "profile": "everything",
+    "outcome": "order_placed",
+    "merchant": "homegoods",
+    "product": "LED Desk Lamp",
+    "unitPriceMinor": 3900
+  },
+  {
+    "request": "desk lamp",
+    "profile": "active",
+    "outcome": "no_eligible_product",
+    "merchant": null,
+    "product": null,
+    "unitPriceMinor": null
+  },
+  {
+    "request": "desk lamp",
+    "profile": "household",
+    "outcome": "no_eligible_product",
+    "merchant": null,
+    "product": null,
+    "unitPriceMinor": null
+  },
+  {
+    "request": "desk lamp",
+    "profile": "generous",
+    "outcome": "order_placed",
+    "merchant": "homegoods",
+    "product": "LED Desk Lamp",
+    "unitPriceMinor": 3900
+  },
+  {
+    "request": "wall clock",
+    "profile": "everything",
+    "outcome": "order_placed",
+    "merchant": "homegoods",
+    "product": "Wall Clock",
+    "unitPriceMinor": 2200
+  },
+  {
+    "request": "wall clock",
+    "profile": "active",
+    "outcome": "no_eligible_product",
+    "merchant": null,
+    "product": null,
+    "unitPriceMinor": null
+  },
+  {
+    "request": "wall clock",
+    "profile": "household",
+    "outcome": "order_placed",
+    "merchant": "homegoods",
+    "product": "Wall Clock",
+    "unitPriceMinor": 2200
+  },
+  {
+    "request": "wall clock",
+    "profile": "generous",
+    "outcome": "order_placed",
+    "merchant": "homegoods",
+    "product": "Wall Clock",
+    "unitPriceMinor": 2200
+  },
+  {
+    "request": "chef knife",
+    "profile": "everything",
+    "outcome": "order_placed",
+    "merchant": "homegoods",
+    "product": "Chef Knife 20 cm",
+    "unitPriceMinor": 3900
+  },
+  {
+    "request": "chef knife",
+    "profile": "active",
+    "outcome": "no_eligible_product",
+    "merchant": null,
+    "product": null,
+    "unitPriceMinor": null
+  },
+  {
+    "request": "chef knife",
+    "profile": "household",
+    "outcome": "no_eligible_product",
+    "merchant": null,
+    "product": null,
+    "unitPriceMinor": null
+  },
+  {
+    "request": "chef knife",
+    "profile": "generous",
+    "outcome": "order_placed",
+    "merchant": "homegoods",
+    "product": "Chef Knife 20 cm",
+    "unitPriceMinor": 3900
+  },
+  {
+    "request": "yoga mat",
+    "profile": "everything",
+    "outcome": "order_placed",
+    "merchant": "homegoods",
+    "product": "Yoga Mat",
+    "unitPriceMinor": 2900
+  },
+  {
+    "request": "yoga mat",
+    "profile": "active",
+    "outcome": "order_placed",
+    "merchant": "homegoods",
+    "product": "Yoga Mat",
+    "unitPriceMinor": 2900
+  },
+  {
+    "request": "yoga mat",
+    "profile": "household",
+    "outcome": "no_eligible_product",
+    "merchant": null,
+    "product": null,
+    "unitPriceMinor": null
+  },
+  {
+    "request": "yoga mat",
+    "profile": "generous",
+    "outcome": "order_placed",
+    "merchant": "homegoods",
+    "product": "Yoga Mat",
+    "unitPriceMinor": 2900
+  },
+  {
+    "request": "running bottle",
+    "profile": "everything",
+    "outcome": "order_placed",
+    "merchant": "homegoods",
+    "product": "Trail Bottle 750 ml",
+    "unitPriceMinor": 1500
+  },
+  {
+    "request": "running bottle",
+    "profile": "active",
+    "outcome": "order_placed",
+    "merchant": "homegoods",
+    "product": "Trail Bottle 750 ml",
+    "unitPriceMinor": 1500
+  },
+  {
+    "request": "running bottle",
+    "profile": "household",
+    "outcome": "no_eligible_product",
+    "merchant": null,
+    "product": null,
+    "unitPriceMinor": null
+  },
+  {
+    "request": "running bottle",
+    "profile": "generous",
+    "outcome": "order_placed",
+    "merchant": "homegoods",
+    "product": "Trail Bottle 750 ml",
+    "unitPriceMinor": 1500
+  },
+  {
+    "request": "cookbook",
+    "profile": "everything",
+    "outcome": "order_placed",
+    "merchant": "homegoods",
+    "product": "Quick Weeknight Cooking",
+    "unitPriceMinor": 2800
+  },
+  {
+    "request": "cookbook",
+    "profile": "active",
+    "outcome": "no_eligible_product",
+    "merchant": null,
+    "product": null,
+    "unitPriceMinor": null
+  },
+  {
+    "request": "cookbook",
+    "profile": "household",
+    "outcome": "no_eligible_product",
+    "merchant": null,
+    "product": null,
+    "unitPriceMinor": null
+  },
+  {
+    "request": "cookbook",
+    "profile": "generous",
+    "outcome": "order_placed",
+    "merchant": "homegoods",
+    "product": "Quick Weeknight Cooking",
+    "unitPriceMinor": 2800
+  },
+  {
+    "request": "smart plug",
+    "profile": "everything",
+    "outcome": "order_placed",
+    "merchant": "techcorner",
+    "product": "Smart Plug",
+    "unitPriceMinor": 1700
+  },
+  {
+    "request": "smart plug",
+    "profile": "active",
+    "outcome": "no_eligible_product",
+    "merchant": null,
+    "product": null,
+    "unitPriceMinor": null
+  },
+  {
+    "request": "smart plug",
+    "profile": "household",
+    "outcome": "order_placed",
+    "merchant": "techcorner",
+    "product": "Smart Plug",
+    "unitPriceMinor": 1700
+  },
+  {
+    "request": "smart plug",
+    "profile": "generous",
+    "outcome": "order_placed",
+    "merchant": "techcorner",
+    "product": "Smart Plug",
+    "unitPriceMinor": 1700
+  },
+  {
+    "request": "kitchen scale",
+    "profile": "everything",
+    "outcome": "order_placed",
+    "merchant": "techcorner",
+    "product": "Kitchen Scale",
+    "unitPriceMinor": 1500
+  },
+  {
+    "request": "kitchen scale",
+    "profile": "active",
+    "outcome": "no_eligible_product",
+    "merchant": null,
+    "product": null,
+    "unitPriceMinor": null
+  },
+  {
+    "request": "kitchen scale",
+    "profile": "household",
+    "outcome": "order_placed",
+    "merchant": "techcorner",
+    "product": "Kitchen Scale",
+    "unitPriceMinor": 1500
+  },
+  {
+    "request": "kitchen scale",
+    "profile": "generous",
+    "outcome": "order_placed",
+    "merchant": "techcorner",
+    "product": "Kitchen Scale",
+    "unitPriceMinor": 1500
+  },
+  {
+    "request": "air purifier",
+    "profile": "everything",
+    "outcome": "no_eligible_product",
+    "merchant": null,
+    "product": null,
+    "unitPriceMinor": null
+  },
+  {
+    "request": "air purifier",
+    "profile": "active",
+    "outcome": "no_eligible_product",
+    "merchant": null,
+    "product": null,
+    "unitPriceMinor": null
+  },
+  {
+    "request": "air purifier",
+    "profile": "household",
+    "outcome": "no_eligible_product",
+    "merchant": null,
+    "product": null,
+    "unitPriceMinor": null
+  },
+  {
+    "request": "air purifier",
+    "profile": "generous",
+    "outcome": "no_eligible_product",
+    "merchant": null,
+    "product": null,
+    "unitPriceMinor": null
+  },
+  {
+    "request": "typescript book",
+    "profile": "everything",
+    "outcome": "order_placed",
+    "merchant": "techcorner",
+    "product": "TypeScript in Depth",
+    "unitPriceMinor": 3900
+  },
+  {
+    "request": "typescript book",
+    "profile": "active",
+    "outcome": "no_eligible_product",
+    "merchant": null,
+    "product": null,
+    "unitPriceMinor": null
+  },
+  {
+    "request": "typescript book",
+    "profile": "household",
+    "outcome": "no_eligible_product",
+    "merchant": null,
+    "product": null,
+    "unitPriceMinor": null
+  },
+  {
+    "request": "typescript book",
+    "profile": "generous",
+    "outcome": "order_placed",
+    "merchant": "techcorner",
+    "product": "TypeScript in Depth",
+    "unitPriceMinor": 3900
+  },
+  {
+    "request": "gps watch",
+    "profile": "everything",
+    "outcome": "no_eligible_product",
+    "merchant": null,
+    "product": null,
+    "unitPriceMinor": null
+  },
+  {
+    "request": "gps watch",
+    "profile": "active",
+    "outcome": "no_eligible_product",
+    "merchant": null,
+    "product": null,
+    "unitPriceMinor": null
+  },
+  {
+    "request": "gps watch",
+    "profile": "household",
+    "outcome": "no_eligible_product",
+    "merchant": null,
+    "product": null,
+    "unitPriceMinor": null
+  },
+  {
+    "request": "gps watch",
+    "profile": "generous",
+    "outcome": "order_placed",
+    "merchant": "techcorner",
+    "product": "Pace GPS Watch",
+    "unitPriceMinor": 14900
+  },
+  {
+    "request": "throw blanket",
+    "profile": "everything",
+    "outcome": "order_placed",
+    "merchant": "homegoods",
+    "product": "Throw Blanket",
+    "unitPriceMinor": 2500
+  },
+  {
+    "request": "throw blanket",
+    "profile": "active",
+    "outcome": "no_eligible_product",
+    "merchant": null,
+    "product": null,
+    "unitPriceMinor": null
+  },
+  {
+    "request": "throw blanket",
+    "profile": "household",
+    "outcome": "order_placed",
+    "merchant": "homegoods",
+    "product": "Throw Blanket",
+    "unitPriceMinor": 2500
+  },
+  {
+    "request": "throw blanket",
+    "profile": "generous",
+    "outcome": "order_placed",
+    "merchant": "homegoods",
+    "product": "Throw Blanket",
+    "unitPriceMinor": 2500
+  }
+]
