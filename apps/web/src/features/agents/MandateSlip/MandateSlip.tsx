@@ -102,6 +102,9 @@ export function MandateSlip({ agent, orders, run, now, activity = "ready" }: Man
           activity === "ready" && <StartRunForm mandateId={mandate.id} />
         )}
       </div>
+      <Link to={`/agents/${agent.id}`} className="mt-4 inline-block text-sm text-muted underline underline-offset-4 hover:text-fg">
+        Keys and activity
+      </Link>
     </article>
   );
 }
