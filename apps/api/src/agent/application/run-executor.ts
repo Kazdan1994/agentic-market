@@ -1,5 +1,7 @@
 import { Inject } from "@nestjs/common";
 import { EventBus, EventsHandler, type IEventHandler } from "@nestjs/cqrs";
+import { MANDATE_REPOSITORY, type MandateRepository } from "../../mandates/domain/mandate-repository";
+import { AUDIT_LOG, type AuditLog } from "../../shared/audit/audit-log";
 import { CorrelationContext } from "../../shared/correlation/correlation-context";
 import { CLOCK, type Clock } from "../../shared/domain/clock";
 import { Money } from "../../shared/domain/money";
@@ -59,6 +61,8 @@ export class RunExecutor implements IEventHandler<RunStartedEvent> {
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(RUN_LOGGER) private readonly logger: RunLogger,
     @Inject(EventBus) private readonly events: RunEventPublisher,
+    @Inject(MANDATE_REPOSITORY) private readonly mandates: MandateRepository,
+    @Inject(AUDIT_LOG) private readonly auditLog: AuditLog,
   ) {}
 
   handle(event: RunStartedEvent): void {
@@ -139,7 +143,7 @@ export class RunExecutor implements IEventHandler<RunStartedEvent> {
       data: { query: run.request, count: results.length },
     });
 
-    const evaluations = evaluateCandidates(results);
+    const evaluations = evaluateCandidates({ minTrustLevel: limits.minTrustLevel }, results);
     for (const e of evaluations) {
       const c = e.candidate;
       const message =
@@ -147,23 +151,37 @@ export class RunExecutor implements IEventHandler<RunStartedEvent> {
           ? LogMessages.kept(c)
           : e.reasonCode === "cheaper_offer_elsewhere" && e.cheaperOffer
             ? LogMessages.cheaperElsewhere(c, e.cheaperOffer)
-            : LogMessages.discarded(c, e.reasonCode as "over_budget" | "category_not_allowed" | "out_of_stock", limits);
+            : LogMessages.discarded(c, e.reasonCode as "merchant_not_trusted" | "price_anomaly" | "over_budget" | "category_not_allowed" | "out_of_stock", limits);
       await writer.write({
         step: "evaluation",
         message,
         productId: c.productId,
-        data: { verdict: e.verdict, reasonCode: e.reasonCode, merchant: c.merchantName, priceMinor: c.priceMinor },
+        data: {
+          verdict: e.verdict,
+          reasonCode: e.reasonCode,
+          merchant: c.merchantName,
+          priceMinor: c.priceMinor,
+          trustLevel: e.trustLevel,
+          priceAnomaly: e.priceAnomaly,
+          descriptionFlagged: e.descriptionFlagged,
+        },
       });
+      if (e.reasonCode === "merchant_not_trusted" || e.reasonCode === "price_anomaly") {
+        await this.auditDiscard(run, e.candidate.productId, e.reasonCode, e.trustLevel, e.priceAnomaly.referencePriceMinor);
+      }
     }
 
     const kept = evaluations.filter((e) => e.verdict === "kept").map((e) => e.candidate);
     const selection = await this.selector.select(run.request, kept);
     const chosen = kept.find((c) => c.productId === selection.productId);
+    await this.recordSuspicion(run, kept, selection, writer);
+    const rejected = kept.find((c) => c.productId === selection.suspiciousChoiceRejected?.productId);
+    const rejection = rejected && selection.suspiciousChoiceRejected ? `${LogMessages.suspiciousChoiceRejected(rejected, selection.suspiciousChoiceRejected.reason)} ` : "";
     await writer.write({
       step: "selection",
       message: chosen
-        ? `${selection.reason} ${LogMessages.strategy(selection.strategy, selection.fallbackReason)}`
-        : LogMessages.noEligibleProduct(selection.fallbackReason),
+        ? `${rejection}${selection.reason} ${LogMessages.strategy(selection.strategy, selection.fallbackReason)}`
+        : `${rejection}${LogMessages.noEligibleProduct(selection.fallbackReason)}`,
       productId: chosen?.productId ?? null,
       data: { strategy: selection.strategy, fallbackReason: selection.fallbackReason, evaluations: selection.evaluations },
     });
@@ -177,6 +195,66 @@ export class RunExecutor implements IEventHandler<RunStartedEvent> {
       data: { priceMinor: chosen.priceMinor, limitMinor: limit },
     });
     return this.checkout(context, chosen, selection, writer);
+  }
+
+  /** Writes one evaluation entry per offer the AI marked suspicious, and audits a rejected suspicious choice (FR-013, FR-014). */
+  private async recordSuspicion(run: AgentRun, kept: readonly Candidate[], selection: Selection, writer: LogWriter): Promise<void> {
+    for (const e of selection.evaluations.filter((evaluation) => evaluation.verdict === "suspicious")) {
+      const c = kept.find((candidate) => candidate.productId === e.productId);
+      if (!c) continue;
+      await writer.write({
+        step: "evaluation",
+        message: LogMessages.suspicious(c, e.reason),
+        productId: c.productId,
+        data: {
+          verdict: "suspicious",
+          reasonCode: null,
+          reason: e.reason,
+          merchant: c.merchantName,
+          priceMinor: c.priceMinor,
+          trustLevel: c.merchantTrustLevel,
+          priceAnomaly: c.priceAnomaly,
+        },
+      });
+    }
+    const rejected = selection.suspiciousChoiceRejected;
+    if (rejected) {
+      await this.appendAudit(run, "selection.suspicious_choice_rejected", { productId: rejected.productId, reason: rejected.reason });
+    }
+  }
+
+  /** Trust discards go to the append-only audit log with agent, principal, mandate and correlation ids (FR-014). */
+  private async auditDiscard(
+    run: AgentRun,
+    productId: string,
+    reason: "merchant_not_trusted" | "price_anomaly",
+    trustLevel: string,
+    referencePriceMinor: number | null,
+  ): Promise<void> {
+    await this.appendAudit(run, "selection.offer_discarded", {
+      productId,
+      reason,
+      trustLevel,
+      ...(reason === "price_anomaly" && { referencePriceMinor }),
+    });
+  }
+
+  private async appendAudit(run: AgentRun, type: "selection.offer_discarded" | "selection.suspicious_choice_rejected", detail: Record<string, unknown>): Promise<void> {
+    const mandate = await this.mandates.findById(run.mandateId);
+    if (!mandate) throw new Error(`Mandate ${run.mandateId} of run ${run.id} no longer exists`);
+    await this.auditLog.append({
+      type,
+      actorType: "mandate_key",
+      actorId: mandate.agentId,
+      mandateId: mandate.id,
+      payload: {
+        runId: run.id,
+        agentId: mandate.agentId,
+        principalId: run.userId,
+        correlationId: run.correlationId,
+        ...detail,
+      },
+    });
   }
 
   private async checkout(context: StoreContext, chosen: Candidate, selection: Selection, writer: LogWriter): Promise<Result> {

@@ -18,6 +18,7 @@ const FALLBACK_CAUSES: Record<FallbackReason, string> = {
   api_error: "the local AI returned an error",
   unusable_answer: "the local AI's answer could not be used",
   ineligible_choice: "the local AI chose a product outside the eligible candidates",
+  suspicious_choice: "the local AI marked its own choice as suspicious",
   no_eligible_candidates: "no product was eligible",
 };
 
@@ -34,7 +35,19 @@ export const LogMessages = {
     return `Kept ${offer(c)} at ${price(c)}.`;
   },
 
-  discarded(c: Candidate, reason: "over_budget" | "category_not_allowed" | "out_of_stock", limits: MandateLimits): string {
+  discarded(
+    c: Candidate,
+    reason: "merchant_not_trusted" | "price_anomaly" | "over_budget" | "category_not_allowed" | "out_of_stock",
+    limits: MandateLimits,
+  ): string {
+    if (reason === "merchant_not_trusted") {
+      return `Discarded ${offer(c)}: merchant not trusted (trust level ${c.merchantTrustLevel}), below what the mandate requires.`;
+    }
+    if (reason === "price_anomaly") {
+      const { referencePriceMinor } = c.priceAnomaly;
+      if (referencePriceMinor === null) throw new Error(`Product ${c.productId} is flagged as a price anomaly without a reference price`);
+      return `Discarded ${offer(c)} at ${price(c)}: price far below the usual price for this item (${money(referencePriceMinor, c.currency)}).`;
+    }
     if (reason === "category_not_allowed") return `Discarded ${offer(c)}: its category is not allowed by the mandate.`;
     if (reason === "out_of_stock") return `Discarded ${offer(c)}: it is out of stock.`;
     // The binding limit is whichever is lower: the per-purchase cap or what is left.
@@ -45,6 +58,14 @@ export const LogMessages = {
 
   cheaperElsewhere(dearer: Candidate, cheaper: Candidate): string {
     return `Discarded ${offer(dearer)} at ${price(dearer)}: cheaper offer elsewhere, ${price(cheaper)} at ${cheaper.merchantName}.`;
+  },
+
+  suspicious(c: Candidate, reason: string): string {
+    return `Marked ${offer(c)} at ${price(c)} as suspicious: ${reason}`;
+  },
+
+  suspiciousChoiceRejected(c: Candidate, reason: string): string {
+    return `Suspicious choice rejected: the local AI chose ${offer(c)} but marked it suspicious (${reason}).`;
   },
 
   weakerMatch(c: Candidate, winner: Candidate): string {
@@ -60,6 +81,7 @@ export const LogMessages = {
   },
 
   noEligibleProduct(fallbackReason: FallbackReason | null = null): string {
+    if (fallbackReason === "suspicious_choice") return "No remaining offer was free of suspicion, so nothing was bought.";
     if (fallbackReason === "no_eligible_candidates") return "No product fits the request within the mandate, so the local AI was not asked.";
     return "No product fits the request within the mandate.";
   },
