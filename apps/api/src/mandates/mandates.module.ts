@@ -2,6 +2,9 @@ import { forwardRef, Module } from "@nestjs/common";
 import { CatalogModule } from "../catalog/catalog.module";
 import { IdentityModule } from "../identity/identity.module";
 import { CreateAgentHandler } from "./application/create-agent.handler";
+import { CreateMandateKeyHandler } from "./application/create-mandate-key.handler";
+import { ListMandateKeysHandler } from "./application/list-mandate-keys.handler";
+import { RevokeMandateKeyHandler } from "./application/revoke-mandate-key.handler";
 import { GetMandateHandler } from "./application/get-mandate.handler";
 import { AGENTS_SUMMARY_READ_MODEL } from "./application/agents-summary-view";
 import { GetAgentHandler } from "./application/get-agent.handler";
@@ -13,6 +16,7 @@ import { MANDATE_REPOSITORY } from "./domain/mandate-repository";
 import { ActivityInterceptor } from "./infrastructure/http/activity.interceptor";
 import { AgentsController } from "./infrastructure/http/agents.controller";
 import { MandateKeyGuard } from "./infrastructure/http/mandate-key.guard";
+import { MandateKeysController } from "./infrastructure/http/mandate-keys.controller";
 import { OwnMandateController } from "./infrastructure/http/own-mandate.controller";
 import { UserOrKeyGuard } from "./infrastructure/http/user-or-key.guard";
 import { TypeOrmAgentsSummaryReadModel } from "./infrastructure/typeorm-agents-summary-read-model";
@@ -22,13 +26,16 @@ import { TypeOrmMandateRepository } from "./infrastructure/typeorm-mandate-repos
 
 @Module({
   imports: [IdentityModule, forwardRef(() => CatalogModule)],
-  controllers: [AgentsController, OwnMandateController],
+  controllers: [AgentsController, OwnMandateController, MandateKeysController],
   providers: [
     CreateAgentHandler,
     ListAgentsHandler,
     GetAgentHandler,
     GetMandateHandler,
     GetAgentsSummaryHandler,
+    CreateMandateKeyHandler,
+    RevokeMandateKeyHandler,
+    ListMandateKeysHandler,
     MandateKeyGuard,
     ActivityInterceptor,
     UserOrKeyGuard,
