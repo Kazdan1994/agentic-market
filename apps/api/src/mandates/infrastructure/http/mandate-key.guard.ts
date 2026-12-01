@@ -1,4 +1,4 @@
-import { type CanActivate, type ExecutionContext, Inject, Injectable } from "@nestjs/common";
+import { type CanActivate, type ExecutionContext, Inject, Injectable, SetMetadata } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import type { Request } from "express";
 import { AUDIT_LOG, type AuditLog } from "../../../shared/audit/audit-log";
@@ -7,8 +7,17 @@ import { DomainError } from "../../../shared/errors/domain-error";
 import { ErrorCode } from "../../../shared/errors/error-codes";
 import { MANDATE_ACTIVITY_LOG, type ActivityAction, type MandateActivityLog } from "../../domain/mandate-activity-log";
 import { KEY_PREFIX, type MandateKeyKind, MandateKeySecrets } from "../../domain/mandate-key";
+import { MANDATE_KEY_REPOSITORY, type MandateKeyRepository } from "../../domain/mandate-key-repository";
 import { MANDATE_REPOSITORY, type MandateRepository } from "../../domain/mandate-repository";
 import { MANDATE_ACTION } from "./mandate-action.decorator";
+
+export const ALLOW_INACTIVE_MANDATE = "mandate:allow-inactive";
+
+/**
+ * The guard authenticates the key but lets the handler deal with an inactive mandate.
+ * The MCP endpoint uses it so `tools/list` works and each tool returns a `MANDATE_*` result.
+ */
+export const AllowInactiveMandate = () => SetMetadata(ALLOW_INACTIVE_MANDATE, true);
 
 export interface MandateAuth {
   mandateId: string;
@@ -18,13 +27,13 @@ export interface MandateAuth {
 
 export type RequestWithMandate = Request & { mandateAuth?: MandateAuth };
 
-const STATUS_CODES = {
+export const STATUS_CODES = {
   revoked: ErrorCode.MANDATE_REVOKED,
   expired: ErrorCode.MANDATE_EXPIRED,
   exhausted: ErrorCode.MANDATE_EXHAUSTED,
 } as const;
 
-const STATUS_MESSAGES = {
+export const STATUS_MESSAGES = {
   revoked: "This mandate has been revoked.",
   expired: "This mandate has expired.",
   exhausted: "This mandate's budget is used up.",
@@ -38,6 +47,7 @@ const invalidKey = () => new DomainError(ErrorCode.UNAUTHORIZED, "Invalid or mis
 export class MandateKeyGuard implements CanActivate {
   constructor(
     @Inject(MANDATE_REPOSITORY) private readonly mandates: MandateRepository,
+    @Inject(MANDATE_KEY_REPOSITORY) private readonly keys: MandateKeyRepository,
     @Inject(MANDATE_ACTIVITY_LOG) private readonly activity: MandateActivityLog,
     @Inject(AUDIT_LOG) private readonly auditLog: AuditLog,
     @Inject(CLOCK) private readonly clock: Clock,
@@ -53,8 +63,10 @@ export class MandateKeyGuard implements CanActivate {
     if (!found || found.key.isRevoked()) throw invalidKey();
 
     const { mandate, key } = found;
+    await this.keys.touch(key.id, this.clock.now());
     const status = mandate.status(this.clock.now());
-    if (status !== "active") {
+    const allowInactive = this.reflector.get<boolean | undefined>(ALLOW_INACTIVE_MANDATE, context.getHandler()) === true;
+    if (status !== "active" && !allowInactive) {
       const code = STATUS_CODES[status];
       const action = this.reflector.get<ActivityAction | undefined>(MANDATE_ACTION, context.getHandler());
       if (action) {

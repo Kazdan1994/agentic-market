@@ -53,6 +53,27 @@ describe("mandate key authentication (contract, GET /v1/mandate)", () => {
     expect(await activity(mandateId)).toEqual([{ action: "view_mandate", result: "ok" }]);
   });
 
+  it("sets last_used_at after a valid call and leaves it null after a refused one", async () => {
+    const { mandateId, key } = await newMandate();
+    const ds = await getTestDataSource();
+    const lastUsed = async (): Promise<Date | null> =>
+      (
+        await ds.query("SELECT last_used_at FROM mandate_keys WHERE mandate_id = $1", [mandateId])
+      )[0].last_used_at;
+
+    expect(await lastUsed()).toBeNull();
+    await request(testApp.baseUrl)
+      .get("/v1/mandate")
+      .set("Authorization", "Bearer amk_unknownunknownunknownunknownunknownunknow")
+      .expect(401);
+    expect(await lastUsed()).toBeNull();
+    await request(testApp.baseUrl)
+      .get("/v1/mandate")
+      .set("Authorization", `Bearer ${key}`)
+      .expect(200);
+    expect(await lastUsed()).toBeInstanceOf(Date);
+  });
+
   it("answers missing, unknown and revoked keys with the same 401", async () => {
     const { mandateId, key } = await newMandate();
     const ds = await getTestDataSource();

@@ -42,6 +42,7 @@ export interface MandateKeyProps {
   label: string | null;
   createdAt: Date;
   revokedAt: Date | null;
+  lastUsedAt: Date | null;
 }
 
 /** A stored access key: only its hash and last 4 characters (FR-010c). */
@@ -77,6 +78,10 @@ export class MandateKey {
   }
   get revokedAt(): Date | null {
     return this.props.revokedAt;
+  }
+
+  get lastUsedAt(): Date | null {
+    return this.props.lastUsedAt;
   }
 
   isRevoked(): boolean {

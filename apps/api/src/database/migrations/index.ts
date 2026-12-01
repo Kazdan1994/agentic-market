@@ -7,6 +7,7 @@ import { Checkout1761130000006 } from "./0006-checkout";
 import { AgentRuns1761130000007 } from "./0007-agent-runs";
 import { NoEligibleCandidates1761130000008 } from "./0008-no-eligible-candidates";
 import { MerchantTrustGuard1761130000009 } from "./0009-merchant-trust-guard";
+import { MandateKeyLastUsed1761130000010 } from "./0010-mandate-key-last-used";
 
 /** Explicit, ordered list: works the same from compiled JS and from TypeScript tests. */
 export const migrations = [
@@ -19,4 +20,5 @@ export const migrations = [
   AgentRuns1761130000007,
   NoEligibleCandidates1761130000008,
   MerchantTrustGuard1761130000009,
+  MandateKeyLastUsed1761130000010,
 ];
