@@ -130,13 +130,27 @@ export function createMcpServer(deps: McpServerDeps, auth: MandateAuth): Server 
     const { result, code } = await execute(tool, request.params.arguments);
     const outcome = resultOf(code);
     // Exactly one row per tool call, written once the result is known (FR-011).
-    await deps.activity.append({
-      mandateId: auth.mandateId,
-      keyId: auth.keyId,
-      action: tool.action,
-      result: outcome,
-      detail: code ? { code } : {},
-    });
+    // The tool may already have placed an order, so a failed write is logged and the result still returned.
+    try {
+      await deps.activity.append({
+        mandateId: auth.mandateId,
+        keyId: auth.keyId,
+        action: tool.action,
+        result: outcome,
+        detail: code ? { code } : {},
+      });
+    } catch (error) {
+      deps.logger.error(
+        {
+          mandateId: auth.mandateId,
+          keyId: auth.keyId,
+          action: tool.action,
+          result: outcome,
+          err: error instanceof Error ? { message: error.message, stack: error.stack } : String(error),
+        },
+        "MCP activity write failed",
+      );
+    }
     deps.logger.info(
       { mandateId: auth.mandateId, keyId: auth.keyId, keyKind: auth.keyKind, action: tool.action, result: outcome },
       "mcp tool call",

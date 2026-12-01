@@ -86,10 +86,13 @@ describe("AgentDetailPage", () => {
     const row = within(await screen.findByRole("list", { name: "Keys" })).getByText("Claude Desktop").closest("li") as HTMLElement;
     expect(row).toHaveTextContent("amk_…9xQa");
     expect(row).not.toHaveTextContent("FULLSECRET");
+    // A second create would replace the unsaved secret, so it waits until this one is dismissed.
+    expect(screen.getByRole("button", { name: "Create key" })).toBeDisabled();
 
     await user.click(screen.getByRole("button", { name: "I saved it" }));
     expect(screen.queryByTestId("new-secret")).not.toBeInTheDocument();
     expect(screen.queryByText(/FULLSECRET/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Create key" })).toBeEnabled();
   });
 
   it("revokes a key and shows it as revoked", async () => {

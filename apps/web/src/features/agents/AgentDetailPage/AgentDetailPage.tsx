@@ -120,7 +120,7 @@ function KeysPanel({ mandateId }: { mandateId: string }) {
           <Label htmlFor="key-label">Label (optional)</Label>
           <Input id="key-label" value={label} onChange={(event) => setLabel(event.target.value)} className="w-64" maxLength={80} />
         </div>
-        <Button type="submit" disabled={create.isPending}>
+        <Button type="submit" disabled={create.isPending || created !== null}>
           Create key
         </Button>
       </form>
